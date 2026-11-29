@@ -20,7 +20,7 @@ Zero cloud uploads · Zero accounts · Works offline on Web, Phone & Tablet.
 
 <br />
 
-<img src="icons/pixkit-preview.png" alt="PixKit Studio Preview" width="100%" />
+<img src="icons/pixkit-banner.jpg" alt="PixKit Studio Banner" width="100%" />
 
 </div>
 
