@@ -111,27 +111,21 @@
   <script>
     (function() {
       try {
-        var h = window.location.hostname;
-        var p = window.location.port;
-        var proto = window.location.protocol;
-        var isLocal = h === 'localhost' || h === '127.0.0.1' || h === '0.0.0.0' || h.endsWith('.local') || h.startsWith('192.168.') || h.startsWith('10.') || p !== '' || proto === 'file:';
-        if (isLocal) {
-          document.documentElement.classList.add('is-localhost');
-          document.addEventListener('DOMContentLoaded', function() {
-            document.body.classList.add('is-localhost');
-            var badge = document.getElementById('hero-tools-count-badge');
-            if (badge) badge.innerHTML = '<b>10 Edit Tools</b><br><small style="color:var(--muted)">Resize, Crop, Batch & more</small>';
-            var editPill = document.getElementById('cat-edit-tools-pill');
-            if (editPill) editPill.textContent = '10 Tools';
-            var exploreBadge = document.getElementById('explore-edit-tools-label');
-            if (exploreBadge) exploreBadge.textContent = 'Explore 10 Edit Tools';
-          });
-        }
+        document.documentElement.classList.add('is-localhost');
+        document.addEventListener('DOMContentLoaded', function() {
+          document.body.classList.add('is-localhost');
+          var badge = document.getElementById('hero-tools-count-badge');
+          if (badge) badge.innerHTML = '<b>10 Edit Tools</b><br><small style="color:var(--muted)">Resize, Crop, Batch & more</small>';
+          var editPill = document.getElementById('cat-edit-tools-pill');
+          if (editPill) editPill.textContent = '10 Tools';
+          var exploreBadge = document.getElementById('explore-edit-tools-label');
+          if (exploreBadge) exploreBadge.textContent = 'Explore 10 Edit Tools';
+        });
       } catch (_) {}
     })();
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="styles/main.css?v=8.47">
+  <link rel="stylesheet" href="styles/main.css?v=8.48">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#FBFBF8">
 </head>
