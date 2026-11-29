@@ -11040,11 +11040,7 @@ html.is-localhost #settings-view.active .settings-cards-grid::-webkit-scrollbar 
   border-color: rgba(215, 243, 106, 0.45);
 }
 
-/* Localhost / Development Only Visibility */
+/* Batch & Studio Tool Visibility */
 .dev-only-tool {
-  display: none !important;
-}
-html.is-localhost .dev-only-tool,
-body.is-localhost .dev-only-tool {
   display: flex !important;
 }
