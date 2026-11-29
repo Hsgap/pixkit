@@ -10919,8 +10919,8 @@ html.is-localhost .batch-control-center-panel,
 html.is-localhost .batch-tool-detail-body,
 html.is-localhost .batch-conv-tool-detail-body,
 html.is-localhost .batch-subtool-pane {
-  overscroll-behavior: none !important;
   overscroll-behavior-y: none !important;
+  overscroll-behavior-x: auto !important;
 }
 
 html.is-localhost #edit-view.active,

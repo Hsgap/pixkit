@@ -952,7 +952,7 @@
                   <span class="tool-number-badge">08</span>
                   <span class="tool-tag" style="background:rgba(215,243,106,0.18); color:var(--ink); font-size:10px; padding:2px 7px; border-radius:10px; margin-left:6px; font-weight:700;">Beta</span>
                 </div>
-                <p>Merge, compress, rotate, extract, delete pages, watermark, or convert multiple PDFs</p>
+                <p>Compress, watermark, or convert multiple PDFs to images</p>
               </div>
             </div>
             <div class="tool-row-right">
@@ -4143,7 +4143,7 @@
           <div>
             <div class="eyebrow">Tool 07 · Convert Suite</div>
             <h1>Batch Format Converter</h1>
-            <p>Convert JPG, PNG, WEBP, HEIC, SVG, ICO, Base64, or PDFs in one batch.</p>
+            <p>Convert JPG, PNG, WEBP, AVIF, HEIC, SVG, or PDFs in one batch.</p>
           </div>
           <button class="back-btn" onclick="showView('convert')">← Back to Convert Tools</button>
         </div>
@@ -4203,6 +4203,7 @@
               <div class="batch-canvas-wrapper" id="batch-conv-canvas-wrapper" style="display:none; position:relative;">
                 <canvas id="canvas-batch-conv-preview"></canvas>
               </div>
+              <span id="batch-conv-pdf-spec-badge" style="display:none; position:absolute; bottom:14px; left:14px; background:rgba(17,18,15,0.85); color:#e4e5dd; border:1px solid rgba(255,255,255,0.14); border-radius:7px; padding:4px 8px; font-size:10px; font-weight:700; letter-spacing:0.4px; z-index:11; pointer-events:none;">A4 PORTRAIT · 210 × 297 mm</span>
             </div>
 
             <!-- Hidden for backwards-compatibility -->
@@ -4263,22 +4264,7 @@
                     </div>
                   </div>
 
-                  <!-- 2. Apple HEIC Decoder -->
-                  <div class="batch-tool-nav-item" onclick="openBatchConvertToolDetail('heic')">
-                    <div style="display:flex; align-items:center; gap:10px;">
-                      <span class="batch-tool-nav-icon">📱</span>
-                      <div>
-                        <strong style="display:block; font-size:13px;">Apple HEIC Decoder</strong>
-                        <small id="batch-conv-status-heic" style="font-size:11px; color:var(--muted);">HEIC → JPG</small>
-                      </div>
-                    </div>
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <span class="batch-tool-toggle-pill active" id="batch-conv-toggle-heic" onclick="toggleBatchConvertFeature('heic', event)">Active</span>
-                      <span class="batch-tool-chevron">›</span>
-                    </div>
-                  </div>
-
-                  <!-- 3. SVG Vector Rasterizer -->
+                  <!-- 2. SVG Vector Rasterizer -->
                   <div class="batch-tool-nav-item" onclick="openBatchConvertToolDetail('svg')">
                     <div style="display:flex; align-items:center; gap:10px;">
                       <span class="batch-tool-nav-icon">⬡</span>
@@ -4293,38 +4279,8 @@
                     </div>
                   </div>
 
-                  <div class="batch-section-header"><span>WEB &amp; DOCUMENT PACKAGES</span></div>
-                  <!-- 4. Favicon & ICO Package -->
-                  <div class="batch-tool-nav-item" onclick="openBatchConvertToolDetail('ico')">
-                    <div style="display:flex; align-items:center; gap:10px;">
-                      <span class="batch-tool-nav-icon">★</span>
-                      <div>
-                        <strong style="display:block; font-size:13px;">Favicon &amp; ICO Package</strong>
-                        <small id="batch-conv-status-ico" style="font-size:11px; color:var(--muted);">Off</small>
-                      </div>
-                    </div>
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <span class="batch-tool-toggle-pill" id="batch-conv-toggle-ico" onclick="toggleBatchConvertFeature('ico', event)">Off</span>
-                      <span class="batch-tool-chevron">›</span>
-                    </div>
-                  </div>
-
-                  <!-- 5. Base64 & Data URLs -->
-                  <div class="batch-tool-nav-item" onclick="openBatchConvertToolDetail('base64')">
-                    <div style="display:flex; align-items:center; gap:10px;">
-                      <span class="batch-tool-nav-icon">&lt;/&gt;</span>
-                      <div>
-                        <strong style="display:block; font-size:13px;">Base64 &amp; Data URLs</strong>
-                        <small id="batch-conv-status-base64" style="font-size:11px; color:var(--muted);">Off</small>
-                      </div>
-                    </div>
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <span class="batch-tool-toggle-pill" id="batch-conv-toggle-base64" onclick="toggleBatchConvertFeature('base64', event)">Off</span>
-                      <span class="batch-tool-chevron">›</span>
-                    </div>
-                  </div>
-
-                  <!-- 6. Images to PDF Document -->
+                  <div class="batch-section-header"><span>DOCUMENT EXPORT</span></div>
+                  <!-- 3. Images to PDF Document -->
                   <div class="batch-tool-nav-item" onclick="openBatchConvertToolDetail('pdf')">
                     <div style="display:flex; align-items:center; gap:10px;">
                       <span class="batch-tool-nav-icon">📄</span>
@@ -4380,15 +4336,16 @@
                 <div class="batch-conv-tool-detail-body" id="batch-conv-detail-format" style="display:none;">
                   <div class="form-group">
                     <label class="form-label">Output Format</label>
-                    <div class="chips-group">
+                    <div class="chips-group" style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
                       <button type="button" class="chip-btn active" id="batch-conv-fmt-jpeg" onclick="setBatchConvertTargetFormat('jpeg')">JPG</button>
                       <button type="button" class="chip-btn" id="batch-conv-fmt-png" onclick="setBatchConvertTargetFormat('png')">PNG</button>
                       <button type="button" class="chip-btn" id="batch-conv-fmt-webp" onclick="setBatchConvertTargetFormat('webp')">WEBP</button>
                       <button type="button" class="chip-btn" id="batch-conv-fmt-avif" onclick="setBatchConvertTargetFormat('avif')">AVIF</button>
-                      <button type="button" class="chip-btn" id="batch-conv-fmt-bmp" onclick="setBatchConvertTargetFormat('bmp')">BMP</button>
+                      <button type="button" class="chip-btn" id="batch-conv-fmt-heic" onclick="setBatchConvertTargetFormat('heic')">HEIC</button>
+                      <button type="button" class="chip-btn" id="batch-conv-fmt-svg" onclick="setBatchConvertTargetFormat('svg')">SVG</button>
                     </div>
                   </div>
-                  <div class="form-group">
+                  <div class="form-group" id="batch-conv-quality-group">
                     <div class="slider-header">
                       <label class="form-label">Encoding Quality</label>
                       <span class="slider-value" id="batch-conv-lbl-quality">90%</span>
@@ -4401,102 +4358,46 @@
                       <button type="button" class="chip-btn" id="batch-conv-chip-q-100" onclick="setBatchConvertQualityPreset(100)">100%</button>
                     </div>
                   </div>
-                  <div class="form-group">
-                    <label class="form-label">Transparent Background Fill</label>
+                  <div class="form-group" id="batch-conv-bg-group">
+                    <label class="form-label">Background Fill (for JPG)</label>
                     <div class="chips-group">
                       <button type="button" class="chip-btn active" id="batch-conv-bg-white" onclick="setBatchConvertBgColor('#ffffff')">White</button>
                       <button type="button" class="chip-btn" id="batch-conv-bg-black" onclick="setBatchConvertBgColor('#000000')">Black</button>
                       <button type="button" class="chip-btn" id="batch-conv-bg-transparent" onclick="setBatchConvertBgColor('transparent')">Transparent</button>
                     </div>
                   </div>
-                </div>
-
-                <!-- Sub-panel: HEIC -->
-                <div class="batch-conv-tool-detail-body" id="batch-conv-detail-heic" style="display:none;">
-                  <div class="form-group">
-                    <label class="form-label">HEIC Output Format</label>
-                    <div class="chips-group">
-                      <button type="button" class="chip-btn active" id="batch-conv-heic-out-jpeg" onclick="setBatchConvertHeicOutput('jpeg')">JPG</button>
-                      <button type="button" class="chip-btn" id="batch-conv-heic-out-png" onclick="setBatchConvertHeicOutput('png')">PNG</button>
-                      <button type="button" class="chip-btn" id="batch-conv-heic-out-webp" onclick="setBatchConvertHeicOutput('webp')">WEBP</button>
+                  <div id="batch-conv-file-summary" style="display:none; margin-top:10px; padding:10px 12px; background:var(--soft); border:1px solid var(--line); border-radius:10px; justify-content:space-between; align-items:center; gap:10px;">
+                    <div style="min-width:0; flex:1;">
+                      <strong id="batch-conv-sum-name" style="display:block; font-size:12px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">#1 · file.jpg</strong>
+                      <small id="batch-conv-sum-fmt" style="display:block; font-size:11px; color:var(--muted); margin-top:2px;">PNG → JPG</small>
                     </div>
-                  </div>
-                  <div class="form-group">
-                    <div class="slider-header">
-                      <label class="form-label">HEIC Quality</label>
-                      <span class="slider-value" id="batch-conv-heic-q-val">92%</span>
+                    <div style="text-align:right; flex-shrink:0;">
+                      <strong id="batch-conv-sum-sizes" style="display:block; font-size:11.5px; color:var(--ink);">0 KB → 0 KB</strong>
+                      <small id="batch-conv-sum-delta" style="display:block; font-size:11px; font-weight:700; color:var(--accent-ink,#5b7a00); margin-top:2px;">—</small>
                     </div>
-                    <input type="range" class="range-slider" id="batch-conv-heic-q" min="20" max="100" value="92" oninput="setBatchConvertHeicQuality(this.value)">
                   </div>
                 </div>
 
                 <!-- Sub-panel: SVG -->
                 <div class="batch-conv-tool-detail-body" id="batch-conv-detail-svg" style="display:none;">
                   <div class="form-group">
-                    <label class="form-label">Raster Scale Multiplier</label>
-                    <div class="chips-group">
-                      <button type="button" class="chip-btn" id="batch-conv-svg-scale-1" onclick="setBatchConvertSvgScale(1)">1×</button>
-                      <button type="button" class="chip-btn active" id="batch-conv-svg-scale-2" onclick="setBatchConvertSvgScale(2)">2×</button>
-                      <button type="button" class="chip-btn" id="batch-conv-svg-scale-3" onclick="setBatchConvertSvgScale(3)">3×</button>
-                      <button type="button" class="chip-btn" id="batch-conv-svg-scale-4" onclick="setBatchConvertSvgScale(4)">4×</button>
-                      <button type="button" class="chip-btn" id="batch-conv-svg-scale-8" onclick="setBatchConvertSvgScale(8)">8×</button>
+                    <label class="form-label">SVG Raster Scale</label>
+                    <div class="chips-group" id="batch-conv-svg-scale-chips">
+                      <button type="button" class="chip-btn" data-scale="1" id="batch-conv-svg-scale-1" onclick="setBatchConvertSvgScale(1)">1×</button>
+                      <button type="button" class="chip-btn active" data-scale="2" id="batch-conv-svg-scale-2" onclick="setBatchConvertSvgScale(2)">2×</button>
+                      <button type="button" class="chip-btn" data-scale="3" id="batch-conv-svg-scale-3" onclick="setBatchConvertSvgScale(3)">3×</button>
+                      <button type="button" class="chip-btn" data-scale="4" id="batch-conv-svg-scale-4" onclick="setBatchConvertSvgScale(4)">4×</button>
                     </div>
+                    <p id="batch-conv-svg-lock-hint" style="font-size:11px; color:var(--muted); margin:6px 0 0; line-height:1.4;"></p>
                   </div>
-                  <div class="form-group">
-                    <label class="form-label">SVG Target Format</label>
-                    <div class="chips-group">
-                      <button type="button" class="chip-btn active" id="batch-conv-svg-out-png" onclick="setBatchConvertSvgFormat('png')">PNG</button>
-                      <button type="button" class="chip-btn" id="batch-conv-svg-out-jpeg" onclick="setBatchConvertSvgFormat('jpeg')">JPG</button>
-                      <button type="button" class="chip-btn" id="batch-conv-svg-out-webp" onclick="setBatchConvertSvgFormat('webp')">WEBP</button>
+                  <div id="batch-conv-svg-file-summary" style="display:none; margin-top:10px; padding:10px 12px; background:var(--soft); border:1px solid var(--line); border-radius:10px; justify-content:space-between; align-items:center; gap:10px;">
+                    <div style="min-width:0; flex:1;">
+                      <strong id="batch-conv-svg-sum-name" style="display:block; font-size:12px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">#1 · file.svg</strong>
+                      <small id="batch-conv-svg-sum-fmt" style="display:block; font-size:11px; color:var(--muted); margin-top:2px;">SVG → JPG</small>
                     </div>
-                  </div>
-                </div>
-
-                <!-- Sub-panel: ICO -->
-                <div class="batch-conv-tool-detail-body" id="batch-conv-detail-ico" style="display:none;">
-                  <div class="form-group">
-                    <label class="form-label">Package Mode</label>
-                    <div class="segmented-control">
-                      <button type="button" class="segment-btn active" id="batch-conv-ico-pkg-ico" onclick="setBatchConvertIcoPackage('ico')">Multi-Size .ICO</button>
-                      <button type="button" class="segment-btn" id="batch-conv-ico-pkg-pngs" onclick="setBatchConvertIcoPackage('pngs')">Separate PNGs</button>
-                    </div>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label">Icon Sizes (px)</label>
-                    <div class="chips-group">
-                      <button type="button" class="chip-btn active" id="batch-conv-ico-sz-16" onclick="toggleBatchConvertIcoSize(16)">16</button>
-                      <button type="button" class="chip-btn active" id="batch-conv-ico-sz-32" onclick="toggleBatchConvertIcoSize(32)">32</button>
-                      <button type="button" class="chip-btn active" id="batch-conv-ico-sz-48" onclick="toggleBatchConvertIcoSize(48)">48</button>
-                      <button type="button" class="chip-btn active" id="batch-conv-ico-sz-64" onclick="toggleBatchConvertIcoSize(64)">64</button>
-                      <button type="button" class="chip-btn" id="batch-conv-ico-sz-128" onclick="toggleBatchConvertIcoSize(128)">128</button>
-                      <button type="button" class="chip-btn" id="batch-conv-ico-sz-256" onclick="toggleBatchConvertIcoSize(256)">256</button>
-                    </div>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label">Square Aspect Fit</label>
-                    <div class="segmented-control">
-                      <button type="button" class="segment-btn active" id="batch-conv-ico-fit-contain" onclick="setBatchConvertIcoFit('contain')">Contain</button>
-                      <button type="button" class="segment-btn" id="batch-conv-ico-fit-cover" onclick="setBatchConvertIcoFit('cover')">Cover Crop</button>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Sub-panel: BASE64 -->
-                <div class="batch-conv-tool-detail-body" id="batch-conv-detail-base64" style="display:none;">
-                  <div class="form-group">
-                    <label class="form-label">Encoding Format</label>
-                    <div class="chips-group">
-                      <button type="button" class="chip-btn active" id="batch-conv-b64-type-dataurl" onclick="setBatchConvertBase64Type('dataurl')">Data URL</button>
-                      <button type="button" class="chip-btn" id="batch-conv-b64-type-html" onclick="setBatchConvertBase64Type('html')">&lt;img&gt; Tag</button>
-                      <button type="button" class="chip-btn" id="batch-conv-b64-type-css" onclick="setBatchConvertBase64Type('css')">CSS url()</button>
-                      <button type="button" class="chip-btn" id="batch-conv-b64-type-raw" onclick="setBatchConvertBase64Type('raw')">Raw Base64</button>
-                    </div>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label">Export Bundle</label>
-                    <div class="segmented-control">
-                      <button type="button" class="segment-btn active" id="batch-conv-b64-pkg-json" onclick="setBatchConvertBase64Package('json')">Single JSON</button>
-                      <button type="button" class="segment-btn" id="batch-conv-b64-pkg-txt" onclick="setBatchConvertBase64Package('txt')">Individual .TXT</button>
+                    <div style="text-align:right; flex-shrink:0;">
+                      <strong id="batch-conv-svg-sum-sizes" style="display:block; font-size:11.5px; color:var(--ink);">0 KB → 0 KB</strong>
+                      <small id="batch-conv-svg-sum-delta" style="display:block; font-size:11px; font-weight:700; color:var(--accent-ink,#5b7a00); margin-top:2px;">—</small>
                     </div>
                   </div>
                 </div>
@@ -4512,26 +4413,52 @@
                   </div>
                   <div class="form-group">
                     <label class="form-label">Page Size</label>
-                    <div class="chips-group">
-                      <button type="button" class="chip-btn active" id="batch-conv-pdf-size-a4" onclick="setBatchConvertPdfPageSize('a4')">A4</button>
-                      <button type="button" class="chip-btn" id="batch-conv-pdf-size-letter" onclick="setBatchConvertPdfPageSize('letter')">Letter</button>
-                      <button type="button" class="chip-btn" id="batch-conv-pdf-size-auto" onclick="setBatchConvertPdfPageSize('auto')">Fit Image</button>
+                    <div class="chips-group" style="display:grid; grid-template-columns:repeat(2,1fr); gap:6px;">
+                      <button type="button" class="chip-btn active" id="batch-conv-pdf-size-a4" onclick="setBatchConvertPdfPageSize('a4')">A4 · 210×297 mm</button>
+                      <button type="button" class="chip-btn" id="batch-conv-pdf-size-letter" onclick="setBatchConvertPdfPageSize('letter')">US Letter · 8.5×11 in</button>
+                      <button type="button" class="chip-btn" id="batch-conv-pdf-size-legal" onclick="setBatchConvertPdfPageSize('legal')">Legal · 8.5×14 in</button>
+                      <button type="button" class="chip-btn" id="batch-conv-pdf-size-auto" onclick="setBatchConvertPdfPageSize('auto')">Fit Image Bounds</button>
                     </div>
                   </div>
-                  <div class="form-group">
+                  <div class="form-group" id="batch-conv-pdf-orient-group">
                     <label class="form-label">Orientation</label>
+                    <div class="segmented-control">
+                      <button type="button" class="segment-btn active" id="batch-conv-pdf-orient-auto" onclick="setBatchConvertPdfOrient('auto')">Auto</button>
+                      <button type="button" class="segment-btn" id="batch-conv-pdf-orient-portrait" onclick="setBatchConvertPdfOrient('portrait')">Portrait</button>
+                      <button type="button" class="segment-btn" id="batch-conv-pdf-orient-landscape" onclick="setBatchConvertPdfOrient('landscape')">Landscape</button>
+                    </div>
+                  </div>
+                  <div class="form-group" id="batch-conv-pdf-margin-group">
+                    <label class="form-label">Page Margins</label>
                     <div class="chips-group">
-                      <button type="button" class="chip-btn active" id="batch-conv-pdf-orient-auto" onclick="setBatchConvertPdfOrient('auto')">Auto</button>
-                      <button type="button" class="chip-btn" id="batch-conv-pdf-orient-portrait" onclick="setBatchConvertPdfOrient('portrait')">Portrait</button>
-                      <button type="button" class="chip-btn" id="batch-conv-pdf-orient-landscape" onclick="setBatchConvertPdfOrient('landscape')">Landscape</button>
+                      <button type="button" class="chip-btn" id="batch-conv-pdf-margin-none" onclick="setBatchConvertPdfMargin('none')">None (0 mm)</button>
+                      <button type="button" class="chip-btn active" id="batch-conv-pdf-margin-small" onclick="setBatchConvertPdfMargin('small')">Small (10 mm)</button>
+                      <button type="button" class="chip-btn" id="batch-conv-pdf-margin-standard" onclick="setBatchConvertPdfMargin('standard')">Standard (20 mm)</button>
                     </div>
                   </div>
                   <div class="form-group">
-                    <label class="form-label">Margins</label>
+                    <label class="form-label">Image Coverage</label>
                     <div class="chips-group">
-                      <button type="button" class="chip-btn active" id="batch-conv-pdf-margin-none" onclick="setBatchConvertPdfMargin('none')">None</button>
-                      <button type="button" class="chip-btn" id="batch-conv-pdf-margin-small" onclick="setBatchConvertPdfMargin('small')">Small</button>
-                      <button type="button" class="chip-btn" id="batch-conv-pdf-margin-standard" onclick="setBatchConvertPdfMargin('standard')">Standard</button>
+                      <button type="button" class="chip-btn active" id="batch-conv-pdf-fit-contain" onclick="setBatchConvertPdfFit('contain')">Fit to Page</button>
+                      <button type="button" class="chip-btn" id="batch-conv-pdf-fit-cover" onclick="setBatchConvertPdfFit('cover')">Fill Page (Cover)</button>
+                      <button type="button" class="chip-btn" id="batch-conv-pdf-fit-original" onclick="setBatchConvertPdfFit('original')">Original Scale</button>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Image Quality in PDF</label>
+                    <div class="segmented-control">
+                      <button type="button" class="segment-btn active" id="batch-conv-pdf-q-high" onclick="setBatchConvertPdfQuality(0.92)">High Quality (92%)</button>
+                      <button type="button" class="segment-btn" id="batch-conv-pdf-q-web" onclick="setBatchConvertPdfQuality(0.75)">Compact Web (75%)</button>
+                    </div>
+                  </div>
+                  <div id="batch-conv-pdf-file-summary" style="display:none; margin-top:10px; padding:10px 12px; background:var(--soft); border:1px solid var(--line); border-radius:10px; justify-content:space-between; align-items:center; gap:10px;">
+                    <div style="min-width:0; flex:1;">
+                      <strong id="batch-conv-pdf-sum-name" style="display:block; font-size:12px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">#1 · converted_bundle.pdf</strong>
+                      <small id="batch-conv-pdf-sum-fmt" style="display:block; font-size:11px; color:var(--muted); margin-top:2px;">PNG → PDF · A4 · 10 mm</small>
+                    </div>
+                    <div style="text-align:right; flex-shrink:0;">
+                      <strong id="batch-conv-pdf-sum-sizes" style="display:block; font-size:11.5px; color:var(--ink);">0 KB → ~0 KB</strong>
+                      <small id="batch-conv-pdf-sum-delta" style="display:block; font-size:11px; font-weight:700; color:var(--accent-ink,#5b7a00); margin-top:2px;">—</small>
                     </div>
                   </div>
                 </div>
@@ -5713,7 +5640,7 @@
           <div>
             <div class="eyebrow">Tool 08 · Document Suite</div>
             <h1>Batch PDF Processor</h1>
-            <p>Merge, compress, rotate, extract, delete pages, or watermark multiple PDFs.</p>
+            <p>Compress, convert to images, or watermark multiple PDFs.</p>
           </div>
           <button class="back-btn" onclick="showView('document')">← Back to Document Tools</button>
         </div>
@@ -5758,7 +5685,7 @@
                 <div class="batch-dropzone-icon">📄</div>
                 <h3 style="margin: 0 0 6px 0; font-size: 19px; font-weight: 700; color: var(--ink);">Drop multiple PDF documents or ZIP archive here</h3>
                 <p style="margin: 0 0 22px 0; font-size: 13.5px; color: var(--muted); max-width: 460px;">
-                  Merge, compress, rotate, watermark, or extract pages across dozens of PDFs 100% privately in your browser.
+                  Compress, watermark, or export pages as images across dozens of PDFs 100% privately in your browser.
                 </p>
                 <div class="batch-dropzone-actions" onclick="event.stopPropagation()">
                   <button type="button" class="btn-primary" onclick="document.getElementById('batch-pdf-files-input').click()">
@@ -5819,23 +5746,8 @@
                 </div>
 
                 <div class="batch-tool-nav-list">
-                  <div class="batch-section-header"><span>COMBINE &amp; OPTIMIZE</span></div>
-                  <!-- 1. Merge All PDFs -->
-                  <div class="batch-tool-nav-item" onclick="openBatchPdfToolDetail('merge')">
-                    <div style="display:flex; align-items:center; gap:10px;">
-                      <span class="batch-tool-nav-icon">⧉</span>
-                      <div>
-                        <strong style="display:block; font-size:13px;">Merge All PDFs</strong>
-                        <small id="batch-pdf-status-merge" style="font-size:11px; color:var(--muted);">Off</small>
-                      </div>
-                    </div>
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <span class="batch-tool-toggle-pill" id="batch-pdf-toggle-merge" onclick="event.stopPropagation(); toggleBatchPdfFeature('merge')">Off</span>
-                      <span class="batch-tool-chevron">›</span>
-                    </div>
-                  </div>
-
-                  <!-- 2. Compress PDFs -->
+                  <div class="batch-section-header"><span>OPTIMIZE</span></div>
+                  <!-- 1. Compress PDFs -->
                   <div class="batch-tool-nav-item" onclick="openBatchPdfToolDetail('compress')">
                     <div style="display:flex; align-items:center; gap:10px;">
                       <span class="batch-tool-nav-icon">◉</span>
@@ -5846,52 +5758,6 @@
                     </div>
                     <div style="display:flex; align-items:center; gap:8px;">
                       <span class="batch-tool-toggle-pill active" id="batch-pdf-toggle-compress" onclick="event.stopPropagation(); toggleBatchPdfFeature('compress')">Active</span>
-                      <span class="batch-tool-chevron">›</span>
-                    </div>
-                  </div>
-
-                  <div class="batch-section-header"><span>PAGE OPERATIONS</span></div>
-                  <!-- 3. Rotate Pages -->
-                  <div class="batch-tool-nav-item" onclick="openBatchPdfToolDetail('rotate')">
-                    <div style="display:flex; align-items:center; gap:10px;">
-                      <span class="batch-tool-nav-icon">↻</span>
-                      <div>
-                        <strong style="display:block; font-size:13px;">Rotate Pages</strong>
-                        <small id="batch-pdf-status-rotate" style="font-size:11px; color:var(--muted);">Off</small>
-                      </div>
-                    </div>
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <span class="batch-tool-toggle-pill" id="batch-pdf-toggle-rotate" onclick="event.stopPropagation(); toggleBatchPdfFeature('rotate')">Off</span>
-                      <span class="batch-tool-chevron">›</span>
-                    </div>
-                  </div>
-
-                  <!-- 4. Extract Pages -->
-                  <div class="batch-tool-nav-item" onclick="openBatchPdfToolDetail('extract')">
-                    <div style="display:flex; align-items:center; gap:10px;">
-                      <span class="batch-tool-nav-icon">✂</span>
-                      <div>
-                        <strong style="display:block; font-size:13px;">Extract Pages</strong>
-                        <small id="batch-pdf-status-extract" style="font-size:11px; color:var(--muted);">Off</small>
-                      </div>
-                    </div>
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <span class="batch-tool-toggle-pill" id="batch-pdf-toggle-extract" onclick="event.stopPropagation(); toggleBatchPdfFeature('extract')">Off</span>
-                      <span class="batch-tool-chevron">›</span>
-                    </div>
-                  </div>
-
-                  <!-- 5. Delete Pages -->
-                  <div class="batch-tool-nav-item" onclick="openBatchPdfToolDetail('delete')">
-                    <div style="display:flex; align-items:center; gap:10px;">
-                      <span class="batch-tool-nav-icon">✕</span>
-                      <div>
-                        <strong style="display:block; font-size:13px;">Delete Pages</strong>
-                        <small id="batch-pdf-status-delete" style="font-size:11px; color:var(--muted);">Off</small>
-                      </div>
-                    </div>
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <span class="batch-tool-toggle-pill" id="batch-pdf-toggle-delete" onclick="event.stopPropagation(); toggleBatchPdfFeature('delete')">Off</span>
                       <span class="batch-tool-chevron">›</span>
                     </div>
                   </div>
@@ -5953,17 +5819,6 @@
                   </div>
                 </div>
 
-                <!-- Sub-pane: MERGE -->
-                <div class="batch-subtool-pane" id="batch-pdf-pane-merge" style="display:none;">
-                  <div class="form-group">
-                    <label class="form-label">Merged Output Filename</label>
-                    <input type="text" class="text-input" value="merged_bundle.pdf" placeholder="merged_bundle.pdf" oninput="setBatchPdfMergeName(this.value)">
-                  </div>
-                  <p style="font-size:12px; color:var(--muted); line-height:1.5; margin:0;">
-                    Combines all queued PDF documents in queue order into a single clean PDF file.
-                  </p>
-                </div>
-
                 <!-- Sub-pane: COMPRESS -->
                 <div class="batch-subtool-pane" id="batch-pdf-pane-compress" style="display:none;">
                   <div class="form-group">
@@ -5980,25 +5835,14 @@
                       <span>Downscale embedded images to 150 DPI</span>
                     </label>
                   </div>
-                </div>
-
-                <!-- Sub-pane: ROTATE -->
-                <div class="batch-subtool-pane" id="batch-pdf-pane-rotate" style="display:none;">
-                  <div class="form-group">
-                    <label class="form-label">Rotation Angle</label>
-                    <div class="chips-group" id="batch-pdf-rotate-angle">
-                      <button type="button" class="chip-btn active" data-val="90" onclick="setBatchPdfRotateAngle(90)">90° CW</button>
-                      <button type="button" class="chip-btn" data-val="180" onclick="setBatchPdfRotateAngle(180)">180°</button>
-                      <button type="button" class="chip-btn" data-val="270" onclick="setBatchPdfRotateAngle(270)">90° CCW</button>
+                  <div id="batch-pdf-compress-summary" style="display:none; margin-top:10px; padding:10px 12px; background:var(--soft); border:1px solid var(--stroke); border-radius:10px; justify-content:space-between; align-items:center; gap:10px;">
+                    <div style="min-width:0; flex:1;">
+                      <strong id="batch-pdf-comp-name" style="display:block; font-size:12px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">#1 · document_processed.pdf</strong>
+                      <small id="batch-pdf-comp-meta" style="display:block; font-size:11px; color:var(--muted); margin-top:2px;">1 page · Balanced</small>
                     </div>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label">Target Pages</label>
-                    <div class="chips-group" id="batch-pdf-rotate-scope">
-                      <button type="button" class="chip-btn active" data-val="all" onclick="setBatchPdfRotateScope('all')">All Pages</button>
-                      <button type="button" class="chip-btn" data-val="first" onclick="setBatchPdfRotateScope('first')">First Only</button>
-                      <button type="button" class="chip-btn" data-val="landscape" onclick="setBatchPdfRotateScope('landscape')">Landscape</button>
-                      <button type="button" class="chip-btn" data-val="portrait" onclick="setBatchPdfRotateScope('portrait')">Portrait</button>
+                    <div style="text-align:right; flex-shrink:0;">
+                      <strong id="batch-pdf-comp-sizes" style="display:block; font-size:11.5px; color:var(--ink);">0 KB → ~0 KB</strong>
+                      <small id="batch-pdf-comp-delta" style="display:block; font-size:11px; font-weight:700; color:var(--accent-ink,#5b7a00); margin-top:2px;">—</small>
                     </div>
                   </div>
                 </div>
@@ -6019,39 +5863,6 @@
                       <button type="button" class="chip-btn active" data-val="2" onclick="setBatchPdfImgScale(2)">2× (144 DPI)</button>
                       <button type="button" class="chip-btn" data-val="3" onclick="setBatchPdfImgScale(3)">3× (216 DPI)</button>
                     </div>
-                  </div>
-                </div>
-
-                <!-- Sub-pane: EXTRACT -->
-                <div class="batch-subtool-pane" id="batch-pdf-pane-extract" style="display:none;">
-                  <div class="form-group">
-                    <label class="form-label">Extraction Mode</label>
-                    <div class="chips-group" id="batch-pdf-extract-mode">
-                      <button type="button" class="chip-btn active" data-val="first" onclick="setBatchPdfExtractMode('first')">First Page</button>
-                      <button type="button" class="chip-btn" data-val="odd" onclick="setBatchPdfExtractMode('odd')">Odd Pages</button>
-                      <button type="button" class="chip-btn" data-val="even" onclick="setBatchPdfExtractMode('even')">Even Pages</button>
-                      <button type="button" class="chip-btn" data-val="custom" onclick="setBatchPdfExtractMode('custom')">Custom Range</button>
-                    </div>
-                  </div>
-                  <div class="form-group" id="batch-pdf-extract-custom-wrap" style="display:none;">
-                    <label class="form-label">Page Range (e.g. 1-3, 5)</label>
-                    <input type="text" class="text-input" value="1-2" placeholder="1-3, 5" oninput="setBatchPdfExtractRange(this.value)">
-                  </div>
-                </div>
-
-                <!-- Sub-pane: DELETE -->
-                <div class="batch-subtool-pane" id="batch-pdf-pane-delete" style="display:none;">
-                  <div class="form-group">
-                    <label class="form-label">Pages to Remove</label>
-                    <div class="chips-group" id="batch-pdf-delete-mode">
-                      <button type="button" class="chip-btn active" data-val="first" onclick="setBatchPdfDeleteMode('first')">First Page</button>
-                      <button type="button" class="chip-btn" data-val="last" onclick="setBatchPdfDeleteMode('last')">Last Page</button>
-                      <button type="button" class="chip-btn" data-val="custom" onclick="setBatchPdfDeleteMode('custom')">Custom</button>
-                    </div>
-                  </div>
-                  <div class="form-group" id="batch-pdf-delete-custom-wrap" style="display:none;">
-                    <label class="form-label">Page Numbers (e.g. 1, 3-4)</label>
-                    <input type="text" class="text-input" value="1" placeholder="1, 3" oninput="setBatchPdfDeletePages(this.value)">
                   </div>
                 </div>
 

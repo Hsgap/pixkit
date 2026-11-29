@@ -1022,29 +1022,61 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // Browser Navigation Listener (Back / Forward buttons & System Gesture Navigation)
+  let _ignoreNextBatchPop = false;
   window.addEventListener('popstate', (e) => {
+    if (_ignoreNextBatchPop) { _ignoreNextBatchPop = false; return; }
+    // If Fullscreen preview modal is open, close it first
+    const fsModal = document.getElementById('fullscreen-modal');
+    if (fsModal && fsModal.classList.contains('active') && typeof closeFullscreenPreview === 'function') {
+      closeFullscreenPreview(true);
+      return;
+    }
     // If Shortcuts modal is open, close it first without navigating away
     const modal = document.getElementById('shortcuts-modal');
     if (modal && modal.classList.contains('active')) {
       toggleShortcutsModal(false);
       return;
     }
-    // If Batch sub-tool detail is open, dismiss back to All Configurations
-    if (typeof batchState !== 'undefined' && batchState.activeDetailTool) {
-      if (typeof closeBatchToolDetail === 'function') {
-        closeBatchToolDetail(true);
-        return;
-      }
+    // If any Batch sub-tool detail is open, dismiss back to its master list
+    if (typeof batchState !== 'undefined' && batchState.activeDetailTool && typeof closeBatchToolDetail === 'function') {
+      closeBatchToolDetail(true);
+      return;
+    }
+    if (typeof batchConvertState !== 'undefined' && batchConvertState.activeDetailTool && typeof closeBatchConvertToolDetail === 'function') {
+      closeBatchConvertToolDetail(true);
+      return;
+    }
+    if (typeof batchPdfState !== 'undefined' && batchPdfState.activeDetailTool && typeof closeBatchPdfToolDetail === 'function') {
+      closeBatchPdfToolDetail(true);
+      return;
     }
     const targetRoute = (e.state && e.state.route) ? e.state.route : (location.hash || localStorage.getItem('pixkit_last_route') || '#/home');
     handleRoute(targetRoute, true);
   });
 
-  // Touch Gesture Navigation (Swipe-Right to Go Back across all tools)
+  // Lightweight Native Haptic Feedback for touch devices
+  window.pixkitHaptic = function (style = 'selection') {
+    try {
+      if (window.PixKitAndroidBridge && typeof window.PixKitAndroidBridge.haptic === 'function') {
+        window.PixKitAndroidBridge.haptic(style);
+        return;
+      }
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        if (style === 'tick') navigator.vibrate(8);
+        else if (style === 'medium' || style === 'open_tool') navigator.vibrate(22);
+        else if (style === 'success') navigator.vibrate([12, 40, 22]);
+        else if (style === 'destructive') navigator.vibrate([22, 30, 28]);
+        else navigator.vibrate(14);
+      }
+    } catch (_) {}
+  };
+
+  // Touch Gesture Navigation (Swipe-Right to Go Back & Swipe Stage Items)
   (function initTouchGestureNavigation() {
     let touchStartX = 0;
     let touchStartY = 0;
     let touchStartTime = 0;
+    let touchTarget = null;
     let isTracking = false;
 
     document.addEventListener('touchstart', (e) => {
@@ -1053,7 +1085,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const target = e.target;
 
       // Do not hijack interactive controls, sliders, or drawing/crop canvases
-      if (target && target.closest('input, textarea, select, canvas, .range-slider, .track-thumb, .crop-box-corner')) {
+      if (target && target.closest('input, textarea, select, .range-slider, .track-thumb, .crop-box-corner, #crop-overlay, #batch-crop-overlay, #text-canvas, #draw-canvas')) {
         isTracking = false;
         return;
       }
@@ -1061,6 +1093,7 @@ document.addEventListener('DOMContentLoaded', () => {
       touchStartX = touch.clientX;
       touchStartY = touch.clientY;
       touchStartTime = Date.now();
+      touchTarget = target;
       isTracking = true;
     }, { passive: true });
 
@@ -1075,23 +1108,58 @@ document.addEventListener('DOMContentLoaded', () => {
       const deltaTime = Date.now() - touchStartTime;
 
       const startX = touchStartX;
+      const startEl = touchTarget;
       touchStartX = 0;
       touchStartY = 0;
+      touchTarget = null;
 
-      // Horizontal swipe-right condition:
-      // Minimum 60px rightward travel, low vertical drift, fast gesture (< 450ms)
-      if (deltaX >= 60 && Math.abs(deltaY) <= 75 && deltaX > Math.abs(deltaY) * 1.25 && deltaTime <= 450) {
-        // Priority 1: If Batch tool detail is open, swipe-right navigates back to All Configurations
+      const isHorizontalSwipe = Math.abs(deltaX) >= 55 && Math.abs(deltaY) <= 75 && Math.abs(deltaX) > Math.abs(deltaY) * 1.25 && deltaTime <= 480;
+      if (!isHorizontalSwipe) return;
+
+      // Batch Stage Horizontal Swipe (Prev/Next item when swiping inside preview stage away from left edge)
+      if (startX > 65 && startEl) {
+        if (startEl.closest('#batch-conv-viewport') && typeof navigateBatchConvert === 'function') {
+          window.pixkitHaptic('selection');
+          navigateBatchConvert(deltaX < 0 ? 1 : -1);
+          return;
+        }
+        if (startEl.closest('#batch-pdf-viewport') && typeof navigateBatchPdf === 'function') {
+          window.pixkitHaptic('selection');
+          navigateBatchPdf(deltaX < 0 ? 1 : -1);
+          return;
+        }
+        if (startEl.closest('#batch-viewport') && typeof navigateBatchImage === 'function') {
+          window.pixkitHaptic('selection');
+          navigateBatchImage(deltaX < 0 ? 1 : -1);
+          return;
+        }
+      }
+
+      // Swipe-Right to Go Back
+      if (deltaX >= 60) {
+        // Priority 1: If any Batch tool detail is open, swipe-right navigates back to its master list
         if (typeof batchState !== 'undefined' && batchState.activeDetailTool && typeof closeBatchToolDetail === 'function') {
+          window.pixkitHaptic('light');
           closeBatchToolDetail();
           return;
         }
+        if (typeof batchConvertState !== 'undefined' && batchConvertState.activeDetailTool && typeof closeBatchConvertToolDetail === 'function') {
+          window.pixkitHaptic('light');
+          closeBatchConvertToolDetail();
+          return;
+        }
+        if (typeof batchPdfState !== 'undefined' && batchPdfState.activeDetailTool && typeof closeBatchPdfToolDetail === 'function') {
+          window.pixkitHaptic('light');
+          closeBatchPdfToolDetail();
+          return;
+        }
 
-        // Priority 2: If in a standalone tool workspace and swipe started near left screen edge (<= 110px)
+        // Priority 2: If in a standalone/batch tool workspace and swipe started near left screen edge (<= 110px)
         if (activeTool && startX <= 110) {
-          if (activeTool.startsWith('doc-') || (activeTool === 'convert-pdf' && lastCategoryOrigin === 'document')) {
+          window.pixkitHaptic('light');
+          if (activeTool === 'batch-pdf' || activeTool.startsWith('doc-') || (activeTool === 'convert-pdf' && lastCategoryOrigin === 'document')) {
             window.showView('document');
-          } else if (activeTool.startsWith('convert-')) {
+          } else if (activeTool === 'batch-convert' || activeTool.startsWith('convert-')) {
             window.showView('convert');
           } else {
             window.showView('edit');
@@ -7294,6 +7362,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!batchView || batchView.style.display === 'none') return;
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
 
+    if (e.key === 'Escape') {
+      if (typeof batchConvertState !== 'undefined' && batchConvertState.activeDetailTool) { closeBatchConvertToolDetail(); return; }
+      if (typeof batchPdfState !== 'undefined' && batchPdfState.activeDetailTool) { closeBatchPdfToolDetail(); return; }
+      if (typeof batchState !== 'undefined' && batchState.activeDetailTool && typeof closeBatchToolDetail === 'function') { closeBatchToolDetail(); return; }
+    }
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
       navigateBatchImage(-1);
@@ -11081,37 +11154,22 @@ document.addEventListener('DOMContentLoaded', () => {
     configs: {
       format: {
         enabled: true,
-        targetFormat: 'jpeg', // 'jpeg' | 'png' | 'webp' | 'avif' | 'bmp'
+        targetFormat: 'jpeg', // 'jpeg' | 'png' | 'webp' | 'avif' | 'heic' | 'svg'
         quality: 90,
         bgColor: '#ffffff'
       },
-      heic: {
-        enabled: true,
-        outputFormat: 'jpeg', // 'jpeg' | 'png' | 'webp'
-        quality: 92
-      },
       svg: {
         enabled: true,
-        scale: 2, // 1 | 2 | 3 | 4 | 8
-        outputFormat: 'png' // 'png' | 'jpeg' | 'webp'
-      },
-      ico: {
-        enabled: false,
-        pkgMode: 'ico', // 'ico' | 'pngs'
-        selectedSizes: [16, 32, 48, 64],
-        fitMode: 'contain' // 'contain' | 'cover'
-      },
-      base64: {
-        enabled: false,
-        exportType: 'dataurl', // 'dataurl' | 'html' | 'css' | 'raw'
-        pkgMode: 'json' // 'json' | 'txt'
+        scale: 2 // 1 | 2 | 3 | 4
       },
       pdf: {
         enabled: false,
         mode: 'combined', // 'combined' | 'separate'
-        pageSize: 'a4', // 'a4' | 'letter' | 'auto'
+        pageSize: 'a4', // 'a4' | 'letter' | 'legal' | 'auto'
         orientation: 'auto', // 'auto' | 'portrait' | 'landscape'
-        margin: 'none' // 'none' | 'small' | 'standard'
+        margin: 'small', // 'none' | 'small' | 'standard'
+        fit: 'contain', // 'contain' | 'cover' | 'original'
+        quality: 0.92
       }
     }
   };
@@ -11120,27 +11178,12 @@ document.addEventListener('DOMContentLoaded', () => {
     format: {
       icon: '⇄',
       title: 'Target Format & Quality',
-      desc: 'Convert between JPG, PNG, WEBP, AVIF, HEIC, and BMP'
-    },
-    heic: {
-      icon: '📱',
-      title: 'Apple HEIC Decoder',
-      desc: 'Auto-decode Apple iPhone / iPad HEIF photos to universal formats'
+      desc: 'Convert between JPG, PNG, WEBP, AVIF, HEIC, and SVG'
     },
     svg: {
       icon: '⬡',
       title: 'SVG Vector Rasterizer',
-      desc: 'Rasterize vector SVG files to sharp high-DPI raster images'
-    },
-    ico: {
-      icon: '★',
-      title: 'Favicon & ICO Package',
-      desc: 'Generate multi-size website favicons (.ico) and app icons'
-    },
-    base64: {
-      icon: '</>',
-      title: 'Base64 & Data URLs',
-      desc: 'Encode images into Data URLs, CSS background, or HTML snippets'
+      desc: 'Rasterize vector SVG files up to 4×'
     },
     pdf: {
       icon: '📄',
@@ -11771,6 +11814,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!batchConvView || batchConvView.style.display === 'none') return;
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
 
+    if (e.key === 'Escape') {
+      if (typeof batchConvertState !== 'undefined' && batchConvertState.activeDetailTool) { closeBatchConvertToolDetail(); return; }
+      if (typeof batchPdfState !== 'undefined' && batchPdfState.activeDetailTool) { closeBatchPdfToolDetail(); return; }
+      if (typeof batchState !== 'undefined' && batchState.activeDetailTool && typeof closeBatchToolDetail === 'function') { closeBatchToolDetail(); return; }
+    }
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
       navigateBatchConvertImage(-1);
@@ -11890,14 +11938,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (masterView) masterView.style.display = 'none';
     if (detailView) detailView.style.display = 'flex';
+    if (toolName === 'svg') syncBatchConvertSvgControls();
+    renderBatchConvertPreviewCanvas();
 
     const panel = document.getElementById('batch-conv-control-center-panel');
     if (panel) panel.scrollTop = 0;
 
     persistBatchConvertSession();
+    try {
+      if (!history.state || history.state.batchSub !== toolName) {
+        history.pushState({ route: location.hash || '#/studio', batchSub: toolName }, '');
+      }
+    } catch (_) {}
   };
 
-  window.closeBatchConvertToolDetail = function () {
+  window.closeBatchConvertToolDetail = function (fromPopState = false) {
     batchConvertState.activeDetailTool = null;
 
     const masterView = document.getElementById('batch-conv-cc-master-view');
@@ -11916,6 +11971,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const panel = document.getElementById('batch-conv-control-center-panel');
     if (panel) panel.scrollTop = 0;
     persistBatchConvertSession();
+    if (!fromPopState && history.state && history.state.batchSub) {
+      _ignoreNextBatchPop = true;
+      try { history.back(); } catch (_) { _ignoreNextBatchPop = false; }
+    }
   };
 
   window.toggleBatchConvertFeatureFromDetail = function () {
@@ -11958,7 +12017,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateAllBatchConvertToolStatusLabels() {
-    ['format', 'heic', 'svg', 'ico', 'base64', 'pdf'].forEach(t => {
+    ['format', 'svg', 'pdf'].forEach(t => {
       updateBatchConvertToolStatusLabel(t);
       const pill = document.getElementById(`batch-conv-toggle-${t}`);
       if (pill && batchConvertState.configs[t]) {
@@ -11981,18 +12040,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (toolName === 'format') {
-      label.textContent = `${(cfg.targetFormat || 'JPG').toUpperCase()} · ${cfg.quality || 90}%`;
-    } else if (toolName === 'heic') {
-      label.textContent = `Auto → ${(cfg.outputFormat || 'JPG').toUpperCase()}`;
+      const f = cfg.targetFormat || 'jpeg';
+      const fl = f === 'jpeg' ? 'JPG' : f.toUpperCase();
+      label.textContent = (f === 'png' || f === 'svg') ? fl : `${fl} · ${cfg.quality || 90}%`;
     } else if (toolName === 'svg') {
-      label.textContent = `${cfg.scale || 2}x (${(cfg.outputFormat || 'PNG').toUpperCase()})`;
-    } else if (toolName === 'ico') {
-      const szCount = (cfg.selectedSizes || []).length;
-      label.textContent = cfg.pkgMode === 'ico' ? `${szCount} Sizes (.ICO)` : `${szCount} PNG Icons`;
-    } else if (toolName === 'base64') {
-      label.textContent = (cfg.exportType || 'dataurl').toUpperCase();
+      label.textContent = `${cfg.scale || 2}× PNG`;
     } else if (toolName === 'pdf') {
-      label.textContent = cfg.mode === 'combined' ? `1 Document (${(cfg.pageSize || 'a4').toUpperCase()})` : 'Separate PDFs';
+      label.textContent = cfg.mode === 'combined' ? `Combined (${(cfg.pageSize || 'a4').toUpperCase()})` : `Separate (${(cfg.pageSize || 'a4').toUpperCase()})`;
     }
   }
 
@@ -12001,10 +12055,15 @@ document.addEventListener('DOMContentLoaded', () => {
   // ==============================================================
   window.setBatchConvertTargetFormat = function (format) {
     batchConvertState.configs.format.targetFormat = format;
-    ['jpeg', 'png', 'webp', 'avif', 'bmp'].forEach(f => {
+    batchConvertState.configs.format.enabled = true;
+    ['jpeg', 'png', 'webp', 'avif', 'heic', 'svg'].forEach(f => {
       document.getElementById(`batch-conv-fmt-${f}`)?.classList.toggle('active', f === format);
     });
-    updateBatchConvertToolStatusLabel('format');
+    const qGroup = document.getElementById('batch-conv-quality-group');
+    const bgGroup = document.getElementById('batch-conv-bg-group');
+    if (qGroup) qGroup.style.display = (format === 'png' || format === 'svg') ? 'none' : 'block';
+    if (bgGroup) bgGroup.style.display = format === 'jpeg' ? 'block' : 'none';
+    updateAllBatchConvertToolStatusLabels();
     renderBatchConvertPreviewCanvas();
     persistBatchConvertSession();
   };
@@ -12014,7 +12073,7 @@ document.addEventListener('DOMContentLoaded', () => {
     batchConvertState.configs.format.quality = q;
     const lbl = document.getElementById('batch-conv-lbl-quality');
     if (lbl) lbl.textContent = `${q}%`;
-    [100, 90, 75, 50].forEach(p => {
+    [100, 90, 80, 60].forEach(p => {
       document.getElementById(`batch-conv-chip-q-${p}`)?.classList.toggle('active', p === q);
     });
     updateBatchConvertToolStatusLabel('format');
@@ -12037,143 +12096,124 @@ document.addEventListener('DOMContentLoaded', () => {
     persistBatchConvertSession();
   };
 
-  window.setBatchConvertHeicOutput = function (fmt) {
-    batchConvertState.configs.heic.outputFormat = fmt;
-    ['jpeg', 'png', 'webp'].forEach(f => {
-      document.getElementById(`batch-conv-heic-out-${f}`)?.classList.toggle('active', f === fmt);
+  function syncBatchConvertSvgControls() {
+    const wrap = document.getElementById('batch-conv-svg-scale-chips');
+    const hint = document.getElementById('batch-conv-svg-lock-hint');
+    if (!wrap) return;
+    const activeItem = batchConvertState.items[batchConvertState.activeIndex];
+    const isNonSvg = !!(activeItem && !activeItem.isSvg);
+    wrap.querySelectorAll('.chip-btn').forEach(b => {
+      const s = Number(b.dataset.scale);
+      if (isNonSvg) {
+        b.disabled = s !== 1;
+        b.style.opacity = s !== 1 ? '0.36' : '';
+        b.style.pointerEvents = s !== 1 ? 'none' : '';
+        b.classList.toggle('active', s === 1);
+      } else {
+        b.disabled = false;
+        b.style.opacity = '';
+        b.style.pointerEvents = '';
+        b.classList.toggle('active', s === (batchConvertState.configs.svg.scale || 2));
+      }
     });
-    updateBatchConvertToolStatusLabel('heic');
-    renderBatchConvertPreviewCanvas();
-    persistBatchConvertSession();
-  };
-
-  window.setBatchConvertHeicQuality = function (val) {
-    const q = parseInt(val, 10);
-    batchConvertState.configs.heic.quality = q;
-    const lbl = document.getElementById('batch-conv-heic-q-val');
-    if (lbl) lbl.textContent = `${q}%`;
-    updateBatchConvertToolStatusLabel('heic');
-    renderBatchConvertPreviewCanvas();
-    persistBatchConvertSession();
-  };
+    if (hint) {
+      if (isNonSvg) {
+        const ext = ((activeItem.name.match(/\.([^.]+)$/) || [])[1] || 'IMG').toUpperCase();
+        hint.textContent = `Raster file (${ext}) — locked at 1× (2×–4× only applies to SVG files).`;
+      } else if (activeItem && activeItem.isSvg) {
+        hint.textContent = 'Vector SVG — choose 1× to 4× raster output scale.';
+      } else {
+        hint.textContent = 'Applies 1×–4× scaling to SVG files; non-SVG photos stay at 1×.';
+      }
+    }
+  }
 
   window.setBatchConvertSvgScale = function (scale) {
+    const activeItem = batchConvertState.items[batchConvertState.activeIndex];
+    if (activeItem && !activeItem.isSvg) return;
     const sc = parseInt(scale, 10);
     batchConvertState.configs.svg.scale = sc;
-    [1, 2, 3, 4, 8].forEach(s => {
+    batchConvertState.configs.svg.enabled = true;
+    [1, 2, 3, 4].forEach(s => {
       document.getElementById(`batch-conv-svg-scale-${s}`)?.classList.toggle('active', s === sc);
     });
-    updateBatchConvertToolStatusLabel('svg');
+    updateAllBatchConvertToolStatusLabels();
     renderBatchConvertPreviewCanvas();
-    persistBatchConvertSession();
-  };
-
-  window.setBatchConvertSvgFormat = function (fmt) {
-    batchConvertState.configs.svg.outputFormat = fmt;
-    ['png', 'jpeg', 'webp'].forEach(f => {
-      document.getElementById(`batch-conv-svg-out-${f}`)?.classList.toggle('active', f === fmt);
-    });
-    updateBatchConvertToolStatusLabel('svg');
-    renderBatchConvertPreviewCanvas();
-    persistBatchConvertSession();
-  };
-
-  window.setBatchConvertIcoPackage = function (pkg) {
-    batchConvertState.configs.ico.pkgMode = pkg;
-    document.getElementById('batch-conv-ico-pkg-ico')?.classList.toggle('active', pkg === 'ico');
-    document.getElementById('batch-conv-ico-pkg-pngs')?.classList.toggle('active', pkg === 'pngs');
-    updateBatchConvertToolStatusLabel('ico');
-    persistBatchConvertSession();
-  };
-
-  window.toggleBatchConvertIcoSize = function (size) {
-    const s = parseInt(size, 10);
-    let list = batchConvertState.configs.ico.selectedSizes || [];
-    if (list.includes(s)) {
-      if (list.length > 1) {
-        list = list.filter(item => item !== s);
-      } else {
-        showToast('At least 1 resolution must remain selected');
-        return;
-      }
-    } else {
-      list.push(s);
-      list.sort((a, b) => a - b);
-    }
-    batchConvertState.configs.ico.selectedSizes = list;
-    document.getElementById(`batch-conv-ico-sz-${s}`)?.classList.toggle('active', list.includes(s));
-    updateBatchConvertToolStatusLabel('ico');
-    persistBatchConvertSession();
-  };
-
-  window.setBatchConvertIcoFit = function (fit) {
-    batchConvertState.configs.ico.fitMode = fit;
-    document.getElementById('batch-conv-ico-fit-contain')?.classList.toggle('active', fit === 'contain');
-    document.getElementById('batch-conv-ico-fit-cover')?.classList.toggle('active', fit === 'cover');
-    persistBatchConvertSession();
-  };
-
-  window.setBatchConvertBase64Type = function (type) {
-    batchConvertState.configs.base64.exportType = type;
-    ['dataurl', 'html', 'css', 'raw'].forEach(t => {
-      document.getElementById(`batch-conv-b64-type-${t}`)?.classList.toggle('active', t === type);
-    });
-    updateBatchConvertToolStatusLabel('base64');
-    persistBatchConvertSession();
-  };
-
-  window.setBatchConvertBase64Package = function (pkg) {
-    batchConvertState.configs.base64.pkgMode = pkg;
-    ['json', 'txt'].forEach(p => {
-      document.getElementById(`batch-conv-b64-pkg-${p}`)?.classList.toggle('active', p === pkg);
-    });
     persistBatchConvertSession();
   };
 
   window.setBatchConvertPdfMode = function (mode) {
     batchConvertState.configs.pdf.mode = mode;
+    batchConvertState.configs.pdf.enabled = true;
     document.getElementById('batch-conv-pdf-mode-combined')?.classList.toggle('active', mode === 'combined');
     document.getElementById('batch-conv-pdf-mode-separate')?.classList.toggle('active', mode === 'separate');
-    updateBatchConvertToolStatusLabel('pdf');
-    updateBatchConvertPrimaryButton();
+    updateAllBatchConvertToolStatusLabels();
+    renderBatchConvertPreviewCanvas();
     persistBatchConvertSession();
   };
 
   window.setBatchConvertPdfPageSize = function (size) {
     batchConvertState.configs.pdf.pageSize = size;
-    ['a4', 'letter', 'auto'].forEach(s => {
+    batchConvertState.configs.pdf.enabled = true;
+    ['a4', 'letter', 'legal', 'auto'].forEach(s => {
       document.getElementById(`batch-conv-pdf-size-${s}`)?.classList.toggle('active', s === size);
     });
-    updateBatchConvertToolStatusLabel('pdf');
+    const isAuto = size === 'auto';
+    const og = document.getElementById('batch-conv-pdf-orient-group');
+    const mg = document.getElementById('batch-conv-pdf-margin-group');
+    if (og) og.style.display = isAuto ? 'none' : 'block';
+    if (mg) mg.style.display = isAuto ? 'none' : 'block';
+    updateAllBatchConvertToolStatusLabels();
+    renderBatchConvertPreviewCanvas();
     persistBatchConvertSession();
   };
 
   window.setBatchConvertPdfOrient = function (orient) {
     batchConvertState.configs.pdf.orientation = orient;
+    batchConvertState.configs.pdf.enabled = true;
     ['auto', 'portrait', 'landscape'].forEach(o => {
       document.getElementById(`batch-conv-pdf-orient-${o}`)?.classList.toggle('active', o === orient);
     });
+    renderBatchConvertPreviewCanvas();
     persistBatchConvertSession();
   };
 
   window.setBatchConvertPdfMargin = function (margin) {
     batchConvertState.configs.pdf.margin = margin;
+    batchConvertState.configs.pdf.enabled = true;
     ['none', 'small', 'standard'].forEach(m => {
       document.getElementById(`batch-conv-pdf-margin-${m}`)?.classList.toggle('active', m === margin);
     });
+    renderBatchConvertPreviewCanvas();
+    persistBatchConvertSession();
+  };
+
+  window.setBatchConvertPdfFit = function (fit) {
+    batchConvertState.configs.pdf.fit = fit;
+    batchConvertState.configs.pdf.enabled = true;
+    ['contain', 'cover', 'original'].forEach(f => {
+      document.getElementById(`batch-conv-pdf-fit-${f}`)?.classList.toggle('active', f === fit);
+    });
+    renderBatchConvertPreviewCanvas();
+    persistBatchConvertSession();
+  };
+
+  window.setBatchConvertPdfQuality = function (q) {
+    batchConvertState.configs.pdf.quality = q;
+    batchConvertState.configs.pdf.enabled = true;
+    document.getElementById('batch-conv-pdf-q-high')?.classList.toggle('active', q >= 0.9);
+    document.getElementById('batch-conv-pdf-q-web')?.classList.toggle('active', q < 0.9);
+    renderBatchConvertPreviewCanvas();
     persistBatchConvertSession();
   };
 
   window.resetAllBatchConvertOperations = function () {
     batchConvertState.configs = {
       format: { enabled: true, targetFormat: 'jpeg', quality: 90, bgColor: '#ffffff' },
-      heic: { enabled: true, outputFormat: 'jpeg', quality: 92 },
-      svg: { enabled: true, scale: 2, outputFormat: 'png' },
-      ico: { enabled: false, pkgMode: 'ico', selectedSizes: [16, 32, 48, 64], fitMode: 'contain' },
-      base64: { enabled: false, exportType: 'dataurl', pkgMode: 'json' },
-      pdf: { enabled: false, mode: 'combined', pageSize: 'a4', orientation: 'auto', margin: 'none' }
+      svg: { enabled: true, scale: 2 },
+      pdf: { enabled: false, mode: 'combined', pageSize: 'a4', orientation: 'auto', margin: 'small', fit: 'contain', quality: 0.92 }
     };
-    syncBatchConvertConfigsToDOM();
+    if (typeof syncBatchConvertConfigsToDOM === 'function') syncBatchConvertConfigsToDOM();
     updateAllBatchConvertToolStatusLabels();
     renderBatchConvertPreviewCanvas();
     persistBatchConvertSession();
@@ -12224,13 +12264,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let workingCanvas = sourceCanvas;
 
     // Determine target format
-    let targetFmt = cfg.format.targetFormat || 'jpeg';
-    if (item.isHeic && cfg.heic && cfg.heic.enabled) {
-      targetFmt = cfg.heic.outputFormat || targetFmt;
-    }
+    const targetFmt = cfg.format.targetFormat || 'jpeg';
 
     // 2. Background Color Fill for formats without alpha
-    if (targetFmt === 'jpeg' || targetFmt === 'bmp') {
+    if (targetFmt === 'jpeg') {
       const bgCanvas = document.createElement('canvas');
       bgCanvas.width = workingCanvas.width;
       bgCanvas.height = workingCanvas.height;
@@ -12245,70 +12282,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return workingCanvas;
     }
 
-    // 4. Special tool exports: Favicon ICO
-    if (cfg.ico && cfg.ico.enabled) {
-      if (cfg.ico.pkgMode === 'ico') {
-        const icoRes = await engine.canvasToIcoBlob(workingCanvas, cfg.ico.selectedSizes, cfg.ico.fitMode);
-        const baseName = item.name.replace(/\.[^/.]+$/, '');
-        return {
-          blob: icoRes.blob,
-          name: `${baseName}_favicon.ico`,
-          width: workingCanvas.width,
-          height: workingCanvas.height
-        };
-      } else {
-        // Individual PNG icons
-        const icoRes = await engine.canvasToIcoBlob(workingCanvas, cfg.ico.selectedSizes, cfg.ico.fitMode);
-        const baseName = item.name.replace(/\.[^/.]+$/, '');
-        const files = [];
-        for (const buf of icoRes.pngBuffers) {
-          const pngBlob = await new Promise(r => buf.canvas.toBlob(r, 'image/png'));
-          files.push({
-            name: `${baseName}_icon_${buf.size}x${buf.size}.png`,
-            blob: pngBlob
-          });
-        }
-        return { isMultiFile: true, files: files };
-      }
-    }
-
-    // 5. Special tool exports: Base64
-    if (cfg.base64 && cfg.base64.enabled) {
-      const mime = (targetFmt === 'png') ? 'image/png' : ((targetFmt === 'webp') ? 'image/webp' : 'image/jpeg');
-      const quality = (cfg.format.quality || 90) / 100;
-      const dataUrl = workingCanvas.toDataURL(mime, quality);
-      let content = dataUrl;
-      const expType = cfg.base64.exportType || 'dataurl';
-      if (expType === 'raw') {
-        content = dataUrl.split(',')[1] || '';
-      } else if (expType === 'html') {
-        content = `<img src="${dataUrl}" alt="${item.name}" width="${workingCanvas.width}" height="${workingCanvas.height}" />`;
-      } else if (expType === 'css') {
-        content = `background-image: url("${dataUrl}");`;
-      }
-      const baseName = item.name.replace(/\.[^/.]+$/, '');
-      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-      return {
-        blob: blob,
-        name: `${baseName}_base64.txt`,
-        content: content,
-        dataUrl: dataUrl
-      };
-    }
-
-    // 6. Standard format conversion export
-    let mime = 'image/jpeg';
-    let ext = 'jpg';
-    if (targetFmt === 'png') { mime = 'image/png'; ext = 'png'; }
-    else if (targetFmt === 'webp') { mime = 'image/webp'; ext = 'webp'; }
-    else if (targetFmt === 'avif') { mime = 'image/avif'; ext = 'avif'; }
-    else if (targetFmt === 'bmp') { mime = 'image/bmp'; ext = 'bmp'; }
-
-    const quality = (cfg.format.quality || 90) / 100;
-    const blob = await new Promise(resolve => {
-      workingCanvas.toBlob(resolve, mime, mime === 'image/png' ? undefined : quality);
-    });
-
+    const { blob, ext } = await encodeBatchConvertBlob(workingCanvas, targetFmt, (cfg.format.quality || 90) / 100);
     const baseName = item.name.replace(/\.[^/.]+$/, '');
     const finalName = `${baseName}.${ext}`;
     return {
@@ -12320,18 +12294,166 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
+  async function encodeBatchConvertBlob(c, fmt, q) {
+    if (fmt === 'svg') {
+      const dataUrl = c.toDataURL('image/png');
+      const svgText = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${c.width}" height="${c.height}" viewBox="0 0 ${c.width} ${c.height}">\n  <image width="${c.width}" height="${c.height}" href="${dataUrl}" xlink:href="${dataUrl}"/>\n</svg>`;
+      return { blob: new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }), ext: 'svg' };
+    }
+    if (fmt === 'avif' || fmt === 'heic') {
+      const mime = `image/${fmt}`;
+      const fbMime = fmt === 'avif' ? 'image/webp' : 'image/jpeg';
+      const blob = await new Promise(resolve => {
+        try {
+          c.toBlob(b => {
+            if (b && b.type && b.type.includes(fmt)) return resolve(b);
+            c.toBlob(fb => resolve(fb ? new Blob([fb], { type: mime }) : new Blob([], { type: mime })), fbMime, q);
+          }, mime, q);
+        } catch (_) {
+          c.toBlob(fb => resolve(fb ? new Blob([fb], { type: mime }) : new Blob([], { type: mime })), fbMime, q);
+        }
+      });
+      return { blob, ext: fmt };
+    }
+    const mime = `image/${fmt}`;
+    const ext = fmt === 'jpeg' ? 'jpg' : fmt;
+    const blob = await new Promise(r => c.toBlob(r, mime, fmt === 'png' ? undefined : q));
+    return { blob, ext };
+  }
+
+  function computeBatchConvPdfLayout(imgW, imgH, cfg) {
+    const sizes = { a4: [595.28, 841.89], letter: [612, 792], legal: [612, 1008] };
+    let pageW, pageH;
+    if (cfg.pageSize === 'auto') {
+      pageW = Math.max(72, imgW * 72 / 96);
+      pageH = Math.max(72, imgH * 72 / 96);
+    } else {
+      [pageW, pageH] = sizes[cfg.pageSize] || sizes.a4;
+      const wantLand = cfg.orientation === 'landscape' || (cfg.orientation === 'auto' && imgW > imgH);
+      if (wantLand && pageW < pageH) [pageW, pageH] = [pageH, pageW];
+      if (!wantLand && pageW > pageH) [pageW, pageH] = [pageH, pageW];
+    }
+    const margins = { none: 0, small: 28.35, standard: 56.69 };
+    const marginPt = cfg.pageSize === 'auto' ? 0 : (margins[cfg.margin] ?? 28.35);
+    const availW = Math.max(10, pageW - marginPt * 2);
+    const availH = Math.max(10, pageH - marginPt * 2);
+    const imgAspect = imgW / Math.max(1, imgH);
+    const availAspect = availW / availH;
+    let drawW, drawH;
+    if (cfg.fit === 'cover') {
+      if (imgAspect > availAspect) { drawH = availH; drawW = availH * imgAspect; }
+      else { drawW = availW; drawH = availW / imgAspect; }
+    } else if (cfg.fit === 'original') {
+      drawW = imgW * 72 / 96; drawH = imgH * 72 / 96;
+    } else {
+      if (imgAspect > availAspect) { drawW = availW; drawH = availW / imgAspect; }
+      else { drawH = availH; drawW = availH * imgAspect; }
+    }
+    const drawX = marginPt + (availW - drawW) / 2;
+    const drawY = marginPt + (availH - drawH) / 2;
+    return { pageW, pageH, marginPt, availW, availH, drawX, drawY, drawW, drawH, isLandscape: pageW > pageH };
+  }
+
+  function renderBatchConvPdfSheetCanvas(srcCanvas, cfg) {
+    const L = computeBatchConvPdfLayout(srcCanvas.width, srcCanvas.height, cfg);
+    const scale = 720 / Math.max(L.pageW, L.pageH);
+    const out = document.createElement('canvas');
+    out.width = Math.max(60, Math.round(L.pageW * scale));
+    out.height = Math.max(60, Math.round(L.pageH * scale));
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(L.marginPt * scale, L.marginPt * scale, L.availW * scale, L.availH * scale);
+    ctx.clip();
+    ctx.drawImage(srcCanvas, L.drawX * scale, L.drawY * scale, L.drawW * scale, L.drawH * scale);
+    ctx.restore();
+    return { canvas: out, layout: L };
+  }
+
+  let _batchConvSumSeq = 0;
+  async function updateBatchConvertSummaries(preCanvas) {
+    const activeItem = batchConvertState.items[batchConvertState.activeIndex];
+    const cards = [
+      { card: 'batch-conv-file-summary', name: 'batch-conv-sum-name', fmt: 'batch-conv-sum-fmt', sizes: 'batch-conv-sum-sizes', delta: 'batch-conv-sum-delta' },
+      { card: 'batch-conv-svg-file-summary', name: 'batch-conv-svg-sum-name', fmt: 'batch-conv-svg-sum-fmt', sizes: 'batch-conv-svg-sum-sizes', delta: 'batch-conv-svg-sum-delta' }
+    ];
+    if (!activeItem) {
+      cards.forEach(c => { const el = document.getElementById(c.card); if (el) el.style.display = 'none'; });
+      const pEl = document.getElementById('batch-conv-pdf-file-summary');
+      if (pEl) pEl.style.display = 'none';
+      return;
+    }
+    const fmt = batchConvertState.configs.format.targetFormat || 'jpeg';
+    const outExt = fmt === 'jpeg' ? 'jpg' : fmt;
+    const origFmt = ((activeItem.name.match(/\.([^.]+)$/) || [])[1] || (activeItem.isSvg ? 'SVG' : 'IMG')).toUpperCase();
+    const outFmt = fmt === 'jpeg' ? 'JPG' : fmt.toUpperCase();
+    const finalName = `${activeItem.name.replace(/\.[^/.]+$/, '')}.${outExt}`;
+    const c = preCanvas || await processSingleBatchConvertItem(activeItem, false);
+    if (!c) return;
+    const dimText = (c.width !== activeItem.width || c.height !== activeItem.height) ? `${activeItem.width}×${activeItem.height} → ${c.width}×${c.height}` : `${activeItem.width}×${activeItem.height}`;
+    cards.forEach(m => {
+      const el = document.getElementById(m.card);
+      if (!el) return;
+      el.style.display = 'flex';
+      document.getElementById(m.name).textContent = `#${batchConvertState.activeIndex + 1} · ${finalName}`;
+      document.getElementById(m.fmt).textContent = `${origFmt} → ${outFmt} · ${dimText}`;
+    });
+
+    const seq = ++_batchConvSumSeq;
+    const { blob } = await encodeBatchConvertBlob(c, fmt, (batchConvertState.configs.format.quality || 90) / 100);
+    if (seq !== _batchConvSumSeq) return;
+    const origBytes = activeItem.size || 0;
+    const outBytes = blob ? blob.size : 0;
+    const fmtBytes = b => (!b || b < 1024) ? `${b || 0} B` : (b / 1024 >= 1024 ? `${(b / 1048576).toFixed(2)} MB` : `${(b / 1024).toFixed(1)} KB`);
+    const pct = (origBytes > 0 && outBytes > 0) ? Math.round(((origBytes - outBytes) / origBytes) * 100) : 0;
+
+    cards.forEach(m => {
+      const sEl = document.getElementById(m.sizes), dEl = document.getElementById(m.delta);
+      if (!sEl || !dEl) return;
+      sEl.textContent = `${fmtBytes(origBytes)} → ${fmtBytes(outBytes)}`;
+      dEl.textContent = pct > 0 ? `↓ ${pct}% smaller` : (pct < 0 ? `↑ ${Math.abs(pct)}% larger` : 'Ready');
+    });
+
+    const pdfCard = document.getElementById('batch-conv-pdf-file-summary');
+    if (pdfCard) {
+      pdfCard.style.display = 'flex';
+      const pCfg = batchConvertState.configs.pdf;
+      const L = computeBatchConvPdfLayout(c.width, c.height, pCfg);
+      const pdfName = pCfg.mode === 'combined' ? 'converted_bundle.pdf' : `${activeItem.name.replace(/\.[^/.]+$/, '')}.pdf`;
+      const pSizeLabel = pCfg.pageSize === 'auto' ? 'FIT' : pCfg.pageSize.toUpperCase();
+      const mLabel = pCfg.pageSize === 'auto' ? '0mm' : (pCfg.margin === 'none' ? '0mm' : pCfg.margin === 'small' ? '10mm' : '20mm');
+      const fitLabel = pCfg.fit === 'cover' ? 'Cover' : pCfg.fit === 'original' ? '1:1' : 'Fit';
+      document.getElementById('batch-conv-pdf-sum-name').textContent = `#${batchConvertState.activeIndex + 1} · ${pdfName}`;
+      document.getElementById('batch-conv-pdf-sum-fmt').textContent = `${origFmt} → PDF · ${pSizeLabel} ${L.isLandscape ? 'Land' : 'Port'} · ${mLabel} · ${fitLabel}`;
+      document.getElementById('batch-conv-pdf-sum-sizes').textContent = `${fmtBytes(origBytes)} → ~${fmtBytes(Math.round(outBytes * 1.05 + 1800))}`;
+      document.getElementById('batch-conv-pdf-sum-delta').textContent = pCfg.mode === 'combined' ? `${batchConvertState.items.length} pages` : '1 page/file';
+    }
+  }
+
   async function renderBatchConvertPreviewCanvas() {
+    syncBatchConvertSvgControls();
     const canvas = document.getElementById('canvas-batch-conv-preview');
     const wrapper = document.getElementById('batch-conv-canvas-wrapper');
     const viewport = document.getElementById('batch-conv-viewport');
+    const specBadge = document.getElementById('batch-conv-pdf-spec-badge');
     if (!canvas) return;
     const activeItem = batchConvertState.items[batchConvertState.activeIndex];
-    if (!activeItem) return;
+    if (!activeItem) {
+      if (viewport) viewport.style.background = '';
+      if (specBadge) specBadge.style.display = 'none';
+      updateBatchConvertSummaries();
+      return;
+    }
 
     let targetWidth = 0;
     let targetHeight = 0;
+    let processedCanvas = null;
 
     if (batchConvertState.compareOriginal) {
+      if (viewport) viewport.style.background = '';
+      if (specBadge) specBadge.style.display = 'none';
       canvas.width = activeItem.img.naturalWidth;
       canvas.height = activeItem.img.naturalHeight;
       const ctx = canvas.getContext('2d');
@@ -12340,27 +12462,52 @@ document.addEventListener('DOMContentLoaded', () => {
       targetWidth = canvas.width;
       targetHeight = canvas.height;
     } else {
-      const processedCanvas = await processSingleBatchConvertItem(activeItem, false);
+      processedCanvas = await processSingleBatchConvertItem(activeItem, false);
       if (!processedCanvas) return;
-
-      canvas.width = processedCanvas.width;
-      canvas.height = processedCanvas.height;
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(processedCanvas, 0, 0);
-      targetWidth = processedCanvas.width;
-      targetHeight = processedCanvas.height;
+      const showPdfSheet = batchConvertState.activeDetailTool === 'pdf' || (batchConvertState.configs.pdf.enabled && !batchConvertState.configs.format.enabled);
+      if (showPdfSheet) {
+        if (viewport) {
+          const isDark = document.documentElement.getAttribute('data-theme') === 'dark' || document.body.classList.contains('dark-mode');
+          viewport.style.background = isDark
+            ? 'repeating-conic-gradient(#1b1c18 0% 25%, #121310 0% 50%) 50% / 14px 14px'
+            : 'repeating-conic-gradient(#ebede3 0% 25%, #ffffff 0% 50%) 50% / 14px 14px';
+        }
+        const { canvas: sheet, layout: L } = renderBatchConvPdfSheetCanvas(processedCanvas, batchConvertState.configs.pdf);
+        canvas.width = sheet.width;
+        canvas.height = sheet.height;
+        canvas.getContext('2d').drawImage(sheet, 0, 0);
+        targetWidth = sheet.width;
+        targetHeight = sheet.height;
+        if (specBadge) {
+          const pCfg = batchConvertState.configs.pdf;
+          const mmW = Math.round(L.pageW * 25.4 / 72), mmH = Math.round(L.pageH * 25.4 / 72);
+          const pName = pCfg.pageSize === 'auto' ? 'FIT IMAGE' : pCfg.pageSize.toUpperCase();
+          const pCount = pCfg.mode === 'combined' ? `${batchConvertState.items.length} PAGE${batchConvertState.items.length !== 1 ? 'S' : ''}` : '1 PAGE/FILE';
+          specBadge.textContent = `${pName} ${L.isLandscape ? 'LANDSCAPE' : 'PORTRAIT'} · ${mmW} × ${mmH} mm · ${pCount}`;
+          specBadge.style.display = 'inline-block';
+        }
+      } else {
+        if (viewport) viewport.style.background = '';
+        if (specBadge) specBadge.style.display = 'none';
+        canvas.width = processedCanvas.width;
+        canvas.height = processedCanvas.height;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(processedCanvas, 0, 0);
+        targetWidth = processedCanvas.width;
+        targetHeight = processedCanvas.height;
+      }
     }
 
     if (wrapper && targetWidth > 0 && targetHeight > 0) {
-      const vW = (viewport && viewport.clientWidth) ? viewport.clientWidth : 800;
-      const vH = (viewport && viewport.clientHeight) ? viewport.clientHeight : 480;
+      const vW = (viewport && viewport.clientWidth) ? viewport.clientWidth : 520;
       const maxW = Math.max(220, vW - 56);
-      const maxH = Math.max(180, vH - 120);
+      const maxH = Math.min(560, Math.max(320, window.innerHeight - 280));
       const scale = Math.min(maxW / targetWidth, maxH / targetHeight, 1);
       wrapper.style.width = `${Math.round(targetWidth * scale)}px`;
       wrapper.style.height = `${Math.round(targetHeight * scale)}px`;
     }
+    updateBatchConvertSummaries(processedCanvas);
   }
 
   window.showBatchConvertOriginal = function (show) {
@@ -12429,17 +12576,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
           const processed = await processSingleBatchConvertItem(item, true);
           if (processed && processed.canvas) {
-            const pageOpts = {
-              pageSize: cfg.pdf.pageSize || 'a4',
-              orientation: cfg.pdf.orientation || 'auto',
-              margin: cfg.pdf.margin || 'none',
-              fitMode: 'contain',
-              quality: 0.92
-            };
-            const singlePdf = await engine.canvasToPdfBlob(processed.canvas, pageOpts);
-            const loadedPagePdf = await window.PDFLib.PDFDocument.load(await singlePdf.blob.arrayBuffer());
-            const [copiedPage] = await pdfDoc.copyPages(loadedPagePdf, [0]);
-            pdfDoc.addPage(copiedPage);
+            const jpgCanvas = document.createElement('canvas');
+            jpgCanvas.width = processed.canvas.width;
+            jpgCanvas.height = processed.canvas.height;
+            const jctx = jpgCanvas.getContext('2d');
+            jctx.fillStyle = '#ffffff';
+            jctx.fillRect(0, 0, jpgCanvas.width, jpgCanvas.height);
+            jctx.drawImage(processed.canvas, 0, 0);
+            const jpgBytes = await (await new Promise(r => jpgCanvas.toBlob(r, 'image/jpeg', cfg.pdf.quality || 0.92))).arrayBuffer();
+            const emb = await pdfDoc.embedJpg(jpgBytes);
+            const L = computeBatchConvPdfLayout(emb.width, emb.height, cfg.pdf);
+            const page = pdfDoc.addPage([L.pageW, L.pageH]);
+            page.drawImage(emb, { x: L.drawX, y: L.pageH - L.drawY - L.drawH, width: L.drawW, height: L.drawH });
           }
           await new Promise(r => setTimeout(r, 15));
         }
@@ -12973,41 +13121,6 @@ document.addEventListener('DOMContentLoaded', () => {
       return pages.filter((_, idx) => targetIndices.has(idx));
     }
     return pages;
-  }
-
-  function updatePdfExtractUI() {
-    const { pages, format, scale, numPages } = pdfExtractState;
-    const targetPages = getTargetExportPages();
-
-    const totalEl = document.getElementById('pdf-summary-total');
-    const selectedEl = document.getElementById('pdf-summary-selected');
-    const formatEl = document.getElementById('pdf-summary-format');
-    const counterEl = document.getElementById('pdf-extract-page-counter');
-    const hintEl = document.getElementById('pdf-extract-status-hint');
-
-    if (totalEl) totalEl.textContent = numPages.toString();
-    if (selectedEl) selectedEl.textContent = `${targetPages.length} Page${targetPages.length === 1 ? '' : 's'}`;
-    if (formatEl) formatEl.textContent = `${format.toUpperCase()} @ ${scale}x (${scale === 1 ? '150' : scale === 2 ? '300' : '450'} DPI)`;
-    if (counterEl) counterEl.textContent = `${targetPages.length} / ${numPages} Selected`;
-    if (hintEl) {
-      if (numPages > 0) {
-        hintEl.textContent = `Extracted ${numPages} pages · Ready for instant export or studio editing`;
-      } else {
-        hintEl.textContent = 'Upload a PDF to extract pages as crisp images';
-      }
-    }
-
-    const hasPages = targetPages.length > 0;
-    const btnZip = document.getElementById('btn-pdf-download-zip');
-    const btnSingle = document.getElementById('btn-pdf-download-single');
-    const btnStudio = document.getElementById('btn-pdf-open-studio');
-
-    if (btnZip) btnZip.disabled = !hasPages;
-    if (btnSingle) btnSingle.disabled = !hasPages;
-    if (btnStudio) {
-      btnStudio.disabled = pages.length === 0;
-      btnStudio.textContent = `✎ Open Page 1 in Studio Editor`;
-    }
   }
 
   window.downloadPdfExtractedZip = async function () {
@@ -16395,59 +16508,30 @@ document.addEventListener('DOMContentLoaded', () => {
         mode: 'first',
         range: '1-2'
       },
-      delete: {
-        enabled: false,
-        mode: 'first',
-        pages: '1'
-      },
-      merge: {
-        enabled: false,
-        outputName: 'Merged-Documents.pdf'
-      },
       watermark: {
         enabled: false,
-        type: 'page-numbers',
+        type: 'CONFIDENTIAL',
         text: 'CONFIDENTIAL',
-        pos: 'bottom-right'
+        pos: 'diagonal'
       }
     }
   };
 
   const batchPdfToolMeta = {
     compress: {
-      icon: '🗜️',
-      title: 'Compress PDF',
+      icon: '◉',
+      title: 'Compress PDFs',
       desc: 'Reduce PDF file size across all documents in the batch queue'
     },
-    rotate: {
-      icon: '🔄',
-      title: 'Rotate Pages',
-      desc: 'Rotate pages 90°, 180°, or 270° across all queued documents'
-    },
     'to-images': {
-      icon: '🖼️',
-      title: 'PDF to Images',
-      desc: 'Rasterize each PDF page as high-res JPEG, PNG, or WebP images'
-    },
-    extract: {
-      icon: '✂️',
-      title: 'Extract & Page Range',
-      desc: 'Extract specific pages, page ranges, or split into 1-page documents'
-    },
-    delete: {
-      icon: '🗑️',
-      title: 'Delete Selected Pages',
-      desc: 'Strip cover pages, blank back covers, or custom page numbers'
-    },
-    merge: {
-      icon: '📑',
-      title: 'Merge All into One PDF',
-      desc: 'Concatenate all queued PDFs in order into a single unified master document'
+      icon: '🖼',
+      title: 'PDFs to Images',
+      desc: 'Rasterize each PDF page as high-res JPEG or PNG images'
     },
     watermark: {
-      icon: '🔏',
-      title: 'Watermark & Page Numbers',
-      desc: 'Stamp page numbers or confidential watermarks across pages'
+      icon: '◈',
+      title: 'Add Watermark',
+      desc: 'Stamp diagonal or footer watermarks across all queued PDFs'
     }
   };
 
@@ -16710,14 +16794,37 @@ document.addEventListener('DOMContentLoaded', () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvasContext: ctx, viewport: viewport }).promise;
 
-      // Fit wrapper cleanly inside HUD clearance zone
+      const wm = batchPdfState.configs.watermark;
+      if (wm && wm.enabled) {
+        const wmText = wm.text || 'CONFIDENTIAL';
+        ctx.save();
+        if (wm.pos === 'footer') {
+          ctx.globalAlpha = 0.65;
+          ctx.fillStyle = '#374151';
+          ctx.font = '700 14px Manrope, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(wmText, canvas.width / 2, canvas.height - 24);
+        } else {
+          ctx.globalAlpha = 0.28;
+          ctx.fillStyle = '#111827';
+          ctx.font = '700 44px Manrope, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.translate(canvas.width / 2, canvas.height / 2);
+          ctx.rotate(-35 * Math.PI / 180);
+          ctx.fillText(wmText, 0, 0);
+        }
+        ctx.restore();
+      }
+      updateBatchPdfCompressSummary();
+
+      // Fit wrapper cleanly inside HUD clearance zone using stable viewport dimensions
       const wrapper = document.getElementById('batch-pdf-canvas-wrapper');
       const stageViewport = document.getElementById('batch-pdf-viewport');
       if (wrapper && canvas.width > 0 && canvas.height > 0) {
-        const vW = (stageViewport && stageViewport.clientWidth) ? stageViewport.clientWidth : 800;
-        const vH = (stageViewport && stageViewport.clientHeight) ? stageViewport.clientHeight : 480;
+        const vW = (stageViewport && stageViewport.clientWidth) ? stageViewport.clientWidth : 520;
         const maxW = Math.max(220, vW - 56);
-        const maxH = Math.max(180, vH - 120);
+        const maxH = Math.min(560, Math.max(320, window.innerHeight - 280));
         const scale = Math.min(maxW / canvas.width, maxH / canvas.height, 1);
         wrapper.style.width = `${Math.round(canvas.width * scale)}px`;
         wrapper.style.height = `${Math.round(canvas.height * scale)}px`;
@@ -16972,9 +17079,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (panel) panel.scrollTop = 0;
 
     persistBatchPdfSession();
+    try {
+      if (!history.state || history.state.batchSub !== toolKey) {
+        history.pushState({ route: location.hash || '#/studio', batchSub: toolKey }, '');
+      }
+    } catch (_) {}
   };
 
-  window.closeBatchPdfToolDetail = function () {
+  window.closeBatchPdfToolDetail = function (fromPopState = false) {
     batchPdfState.activeDetailTool = null;
     const masterView = document.getElementById('batch-pdf-master-view');
     const detailView = document.getElementById('batch-pdf-detail-view');
@@ -16996,6 +17108,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     updateAllBatchPdfToolStatusLabels();
     persistBatchPdfSession();
+    if (!fromPopState && history.state && history.state.batchSub) {
+      _ignoreNextBatchPop = true;
+      try { history.back(); } catch (_) { _ignoreNextBatchPop = false; }
+    }
   };
 
   window.toggleBatchPdfFeature = function (toolKey) {
@@ -17005,6 +17121,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     updateAllBatchPdfToolStatusLabels();
     persistBatchPdfSession();
+    if (toolKey === 'compress') updateBatchPdfCompressSummary();
+    if (toolKey === 'watermark') renderBatchPdfPreviewCanvas();
     showToast(`${batchPdfToolMeta[toolKey]?.title || toolKey} is now ${cfg.enabled ? 'Active' : 'Off'}`);
   };
 
@@ -17023,8 +17141,42 @@ document.addEventListener('DOMContentLoaded', () => {
 
     updateAllBatchPdfToolStatusLabels();
     persistBatchPdfSession();
+    if (toolKey === 'compress') updateBatchPdfCompressSummary();
+    if (toolKey === 'watermark') renderBatchPdfPreviewCanvas();
     showToast(`${batchPdfToolMeta[toolKey]?.title || toolKey} is now ${cfg.enabled ? 'Active' : 'Off'}`);
   };
+
+  function formatBatchPdfBytes(b) {
+    if (!b || b < 1024) return `${b || 0} B`;
+    const kb = b / 1024;
+    return kb >= 1024 ? `${(kb / 1024).toFixed(2)} MB` : `${kb.toFixed(1)} KB`;
+  }
+
+  function updateBatchPdfCompressSummary() {
+    const card = document.getElementById('batch-pdf-compress-summary');
+    if (!card) return;
+    const cur = batchPdfState.items[batchPdfState.activeIndex];
+    if (!cur) { card.style.display = 'none'; return; }
+    card.style.display = 'flex';
+    const cCfg = batchPdfState.configs.compress;
+    const origBytes = cur.size || 0;
+    let ratio = 1;
+    if (cCfg.enabled) {
+      if (cCfg.level === 'extreme') ratio = 0.25;
+      else if (cCfg.level === 'light') ratio = 0.65;
+      else ratio = 0.42;
+      if (cCfg.downscale) ratio *= 0.85;
+    }
+    const estBytes = Math.round(origBytes * ratio);
+    const outName = `${cur.name.replace(/\.pdf$/i, '')}_processed.pdf`;
+    const lvlLabel = !cCfg.enabled ? 'Off' : (cCfg.level === 'extreme' ? 'Maximum' : cCfg.level === 'light' ? 'Light' : 'Balanced');
+    document.getElementById('batch-pdf-comp-name').textContent = `#${batchPdfState.activeIndex + 1} · ${outName}`;
+    document.getElementById('batch-pdf-comp-meta').textContent = `${cur.numPages || 1} page${(cur.numPages || 1) !== 1 ? 's' : ''} · ${lvlLabel}`;
+    document.getElementById('batch-pdf-comp-sizes').textContent = `${formatBatchPdfBytes(origBytes)} → ~${formatBatchPdfBytes(estBytes)}`;
+    const deltaEl = document.getElementById('batch-pdf-comp-delta');
+    const pct = origBytes > 0 ? Math.round(((origBytes - estBytes) / origBytes) * 100) : 0;
+    deltaEl.textContent = pct > 0 ? `↓ ${pct}% smaller` : 'No compression';
+  }
 
   function updateAllBatchPdfToolStatusLabels() {
     const c = batchPdfState.configs;
@@ -17037,22 +17189,11 @@ document.addEventListener('DOMContentLoaded', () => {
       compPill.textContent = c.compress.enabled ? 'Active' : 'Off';
     }
     if (compStat) {
-      const lvl = c.compress.level === 'high' ? 'High (96 DPI)' : (c.compress.level === 'light' ? 'Light (200 DPI)' : 'Medium (150 DPI)');
+      const lvl = c.compress.level === 'extreme' ? 'Maximum' : (c.compress.level === 'light' ? 'Light' : 'Balanced');
       compStat.textContent = c.compress.enabled ? lvl : 'Off';
     }
 
-    // 2. Rotate
-    const rotPill = document.getElementById('batch-pdf-toggle-rotate');
-    const rotStat = document.getElementById('batch-pdf-status-rotate');
-    if (rotPill) {
-      rotPill.className = `batch-tool-toggle-pill ${c.rotate.enabled ? 'active' : ''}`;
-      rotPill.textContent = c.rotate.enabled ? 'Active' : 'Off';
-    }
-    if (rotStat) {
-      rotStat.textContent = c.rotate.enabled ? `${c.rotate.angle}° (${c.rotate.scope})` : '0° (Original)';
-    }
-
-    // 3. To Images
+    // 2. To Images
     const imgPill = document.getElementById('batch-pdf-toggle-to-images');
     const imgStat = document.getElementById('batch-pdf-status-to-images');
     if (imgPill) {
@@ -17060,43 +17201,10 @@ document.addEventListener('DOMContentLoaded', () => {
       imgPill.textContent = c.toImages.enabled ? 'Active' : 'Off';
     }
     if (imgStat) {
-      imgStat.textContent = c.toImages.enabled ? `${c.toImages.format.toUpperCase()} (${c.toImages.scale}x Scale)` : 'Off';
+      imgStat.textContent = c.toImages.enabled ? `${c.toImages.format.toUpperCase()} (${c.toImages.scale}× Scale)` : 'Off';
     }
 
-    // 4. Extract
-    const extPill = document.getElementById('batch-pdf-toggle-extract');
-    const extStat = document.getElementById('batch-pdf-status-extract');
-    if (extPill) {
-      extPill.className = `batch-tool-toggle-pill ${c.extract.enabled ? 'active' : ''}`;
-      extPill.textContent = c.extract.enabled ? 'Active' : 'Off';
-    }
-    if (extStat) {
-      extStat.textContent = c.extract.enabled ? (c.extract.mode === 'all' ? 'Split All Pages' : (c.extract.mode === 'custom' ? `Range: ${c.extract.range}` : 'First Page Only')) : 'All Pages';
-    }
-
-    // 5. Delete
-    const delPill = document.getElementById('batch-pdf-toggle-delete');
-    const delStat = document.getElementById('batch-pdf-status-delete');
-    if (delPill) {
-      delPill.className = `batch-tool-toggle-pill ${c.delete.enabled ? 'active' : ''}`;
-      delPill.textContent = c.delete.enabled ? 'Active' : 'Off';
-    }
-    if (delStat) {
-      delStat.textContent = c.delete.enabled ? (c.delete.mode === 'first' ? 'Remove Page 1' : (c.delete.mode === 'last' ? 'Remove Last Page' : `Remove: ${c.delete.pages}`)) : 'None';
-    }
-
-    // 6. Merge
-    const mrgPill = document.getElementById('batch-pdf-toggle-merge');
-    const mrgStat = document.getElementById('batch-pdf-status-merge');
-    if (mrgPill) {
-      mrgPill.className = `batch-tool-toggle-pill ${c.merge.enabled ? 'active' : ''}`;
-      mrgPill.textContent = c.merge.enabled ? 'Active' : 'Off';
-    }
-    if (mrgStat) {
-      mrgStat.textContent = c.merge.enabled ? 'Merged Master PDF' : 'Separate Files (ZIP)';
-    }
-
-    // 7. Watermark
+    // 3. Watermark
     const wmPill = document.getElementById('batch-pdf-toggle-watermark');
     const wmStat = document.getElementById('batch-pdf-status-watermark');
     if (wmPill) {
@@ -17104,55 +17212,38 @@ document.addEventListener('DOMContentLoaded', () => {
       wmPill.textContent = c.watermark.enabled ? 'Active' : 'Off';
     }
     if (wmStat) {
-      wmStat.textContent = c.watermark.enabled ? (c.watermark.type === 'page-numbers' ? 'Page Numbers' : `Stamp: ${c.watermark.text}`) : 'Off';
+      wmStat.textContent = c.watermark.enabled ? (c.watermark.text || 'CONFIDENTIAL') : 'Off';
     }
 
     // Update process button label
     const btnProcessText = document.getElementById('batch-pdf-process-btn-text');
     if (btnProcessText) {
-      btnProcessText.textContent = c.merge.enabled ? 'Merge & Download Single PDF' : 'Process & Download All (ZIP)';
+      btnProcessText.textContent = '⚡ Process All & Download ZIP';
     }
   }
 
   // --- Subtool Config Setters ---
   window.setBatchPdfCompressLevel = function (lvl) {
     batchPdfState.configs.compress.level = lvl;
-    document.querySelectorAll('#batch-pdf-compress-level .segment-btn').forEach(b => {
+    batchPdfState.configs.compress.enabled = true;
+    document.querySelectorAll('#batch-pdf-compress-level .chip-btn, #batch-pdf-compress-level .segment-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.val === lvl);
     });
     updateAllBatchPdfToolStatusLabels();
+    updateBatchPdfCompressSummary();
     persistBatchPdfSession();
   };
 
   window.setBatchPdfDownscale = function (ds) {
     batchPdfState.configs.compress.downscale = ds;
-    document.querySelectorAll('#batch-pdf-compress-downscale .segment-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.val === String(ds));
-    });
-    persistBatchPdfSession();
-  };
-
-  window.setBatchPdfRotateAngle = function (angle) {
-    batchPdfState.configs.rotate.angle = parseInt(angle, 10);
-    document.querySelectorAll('#batch-pdf-rotate-angle .segment-btn').forEach(b => {
-      b.classList.toggle('active', parseInt(b.dataset.val, 10) === parseInt(angle, 10));
-    });
-    updateAllBatchPdfToolStatusLabels();
-    persistBatchPdfSession();
-  };
-
-  window.setBatchPdfRotateScope = function (scope) {
-    batchPdfState.configs.rotate.scope = scope;
-    document.querySelectorAll('#batch-pdf-rotate-scope .segment-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.val === scope);
-    });
-    updateAllBatchPdfToolStatusLabels();
+    updateBatchPdfCompressSummary();
     persistBatchPdfSession();
   };
 
   window.setBatchPdfImgFormat = function (fmt) {
     batchPdfState.configs.toImages.format = fmt;
-    document.querySelectorAll('#batch-pdf-img-format .segment-btn').forEach(b => {
+    batchPdfState.configs.toImages.enabled = true;
+    document.querySelectorAll('#batch-pdf-img-format .chip-btn, #batch-pdf-img-format .segment-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.val === fmt);
     });
     updateAllBatchPdfToolStatusLabels();
@@ -17161,91 +17252,59 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.setBatchPdfImgScale = function (scale) {
     batchPdfState.configs.toImages.scale = parseInt(scale, 10);
-    document.querySelectorAll('#batch-pdf-img-scale .segment-btn').forEach(b => {
+    batchPdfState.configs.toImages.enabled = true;
+    document.querySelectorAll('#batch-pdf-img-scale .chip-btn, #batch-pdf-img-scale .segment-btn').forEach(b => {
       b.classList.toggle('active', parseInt(b.dataset.val, 10) === parseInt(scale, 10));
     });
     updateAllBatchPdfToolStatusLabels();
     persistBatchPdfSession();
   };
 
-  window.setBatchPdfExtractMode = function (mode) {
-    batchPdfState.configs.extract.mode = mode;
-    document.querySelectorAll('#batch-pdf-extract-mode .segment-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.val === mode);
-    });
-    const customWrap = document.getElementById('batch-pdf-extract-custom-wrap');
-    if (customWrap) customWrap.style.display = mode === 'custom' ? 'block' : 'none';
-    updateAllBatchPdfToolStatusLabels();
-    persistBatchPdfSession();
-  };
-
-  window.setBatchPdfExtractRange = function (range) {
-    batchPdfState.configs.extract.range = range;
-    updateAllBatchPdfToolStatusLabels();
-    persistBatchPdfSession();
-  };
-
-  window.setBatchPdfDeleteMode = function (mode) {
-    batchPdfState.configs.delete.mode = mode;
-    document.querySelectorAll('#batch-pdf-delete-mode .segment-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.val === mode);
-    });
-    const customWrap = document.getElementById('batch-pdf-delete-custom-wrap');
-    if (customWrap) customWrap.style.display = mode === 'custom' ? 'block' : 'none';
-    updateAllBatchPdfToolStatusLabels();
-    persistBatchPdfSession();
-  };
-
-  window.setBatchPdfDeletePages = function (pages) {
-    batchPdfState.configs.delete.pages = pages;
-    updateAllBatchPdfToolStatusLabels();
-    persistBatchPdfSession();
-  };
-
-  window.setBatchPdfMergeName = function (name) {
-    batchPdfState.configs.merge.outputName = name || 'Merged-Documents.pdf';
-    persistBatchPdfSession();
-  };
-
   window.setBatchPdfWatermarkType = function (type) {
     batchPdfState.configs.watermark.type = type;
-    document.querySelectorAll('#batch-pdf-wm-type .segment-btn').forEach(b => {
+    batchPdfState.configs.watermark.enabled = true;
+    document.querySelectorAll('#batch-pdf-wm-type .chip-btn, #batch-pdf-wm-type .segment-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.val === type);
     });
-    if (type === 'confidential') batchPdfState.configs.watermark.text = 'CONFIDENTIAL';
-    else if (type === 'draft') batchPdfState.configs.watermark.text = 'DRAFT';
+    const upper = String(type || '').toUpperCase();
+    if (upper === 'CONFIDENTIAL' || upper === 'DRAFT' || upper === 'APPROVED') {
+      batchPdfState.configs.watermark.text = upper;
+    }
 
     const customWrap = document.getElementById('batch-pdf-wm-custom-wrap');
-    if (customWrap) customWrap.style.display = type === 'custom' ? 'block' : 'none';
+    if (customWrap) customWrap.style.display = upper === 'CUSTOM' ? 'block' : 'none';
     updateAllBatchPdfToolStatusLabels();
+    renderBatchPdfPreviewCanvas();
     persistBatchPdfSession();
   };
 
   window.setBatchPdfWatermarkCustomText = function (text) {
-    batchPdfState.configs.watermark.text = text;
+    batchPdfState.configs.watermark.text = text || 'CONFIDENTIAL';
+    batchPdfState.configs.watermark.enabled = true;
     updateAllBatchPdfToolStatusLabels();
+    renderBatchPdfPreviewCanvas();
     persistBatchPdfSession();
   };
 
   window.setBatchPdfWatermarkPos = function (pos) {
     batchPdfState.configs.watermark.pos = pos;
-    document.querySelectorAll('#batch-pdf-wm-pos .segment-btn').forEach(b => {
+    batchPdfState.configs.watermark.enabled = true;
+    document.querySelectorAll('#batch-pdf-wm-pos .chip-btn, #batch-pdf-wm-pos .segment-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.val === pos);
     });
+    renderBatchPdfPreviewCanvas();
     persistBatchPdfSession();
   };
 
   window.resetBatchPdfConfigs = function () {
     batchPdfState.configs = {
-      compress: { enabled: true, level: 'medium', downscale: true },
-      rotate: { enabled: false, angle: 90, scope: 'all' },
-      toImages: { enabled: false, format: 'jpeg', scale: 2 },
-      extract: { enabled: false, mode: 'first', range: '1-2' },
-      delete: { enabled: false, mode: 'first', pages: '1' },
-      merge: { enabled: false, outputName: 'Merged-Documents.pdf' },
-      watermark: { enabled: false, type: 'page-numbers', text: 'CONFIDENTIAL', pos: 'bottom-right' }
+      compress: { enabled: true, level: 'balanced', downscale: true },
+      toImages: { enabled: false, format: 'png', scale: 2 },
+      watermark: { enabled: false, type: 'CONFIDENTIAL', text: 'CONFIDENTIAL', pos: 'diagonal' }
     };
     updateAllBatchPdfToolStatusLabels();
+    updateBatchPdfCompressSummary();
+    renderBatchPdfPreviewCanvas();
     persistBatchPdfSession();
     showToast('Reset all Batch PDF settings to default');
   };
@@ -17422,46 +17481,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnProcess) btnProcess.disabled = true;
 
     const cfg = batchPdfState.configs;
-    const isMerge = cfg.merge && cfg.merge.enabled;
     const isToImages = cfg.toImages && cfg.toImages.enabled;
 
-    showToast(isMerge ? 'Merging all queued PDFs into a single document...' : 'Processing all queued PDF documents...');
+    showToast('Processing all queued PDF documents...');
 
     try {
-      if (isMerge) {
-        // Concatenate all into a single master PDF
-        const masterDoc = await window.PDFLib.PDFDocument.create();
-        for (let idx = 0; idx < batchPdfState.items.length; idx++) {
-          const item = batchPdfState.items[idx];
-          const arrayBuffer = await item.blob.arrayBuffer();
-          const doc = await window.PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
-
-          // Apply rotation if active
-          if (cfg.rotate.enabled) {
-            applyRotationToDoc(doc, cfg.rotate);
-          }
-          // Apply deletion if active
-          if (cfg.delete.enabled) {
-            applyDeletionToDoc(doc, cfg.delete);
-          }
-          // Apply watermark if active
-          if (cfg.watermark.enabled) {
-            await applyWatermarkToDoc(doc, cfg.watermark);
-          }
-
-          const pageIndices = doc.getPageIndices();
-          if (pageIndices.length > 0) {
-            const copiedPages = await masterDoc.copyPages(doc, pageIndices);
-            copiedPages.forEach(p => masterDoc.addPage(p));
-          }
-        }
-
-        const masterBytes = await masterDoc.save({ useObjectStreams: true });
-        const mergedBlob = new Blob([masterBytes], { type: 'application/pdf' });
-        const outName = cfg.merge.outputName || 'Merged-Documents.pdf';
-        triggerBlobDownload(mergedBlob, outName);
-        showToast(`🎉 Merged and downloaded all ${batchPdfState.items.length} PDFs into ${outName}!`);
-      } else if (isToImages) {
+      if (isToImages) {
         // PDF to Images: Extract pages as images in a ZIP
         const zip = new JSZip();
         for (let idx = 0; idx < batchPdfState.items.length; idx++) {
@@ -17506,9 +17531,6 @@ document.addEventListener('DOMContentLoaded', () => {
           const arrayBuffer = await item.blob.arrayBuffer();
           const doc = await window.PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
 
-          if (cfg.rotate.enabled) applyRotationToDoc(doc, cfg.rotate);
-          if (cfg.delete.enabled) applyDeletionToDoc(doc, cfg.delete);
-          if (cfg.extract.enabled) applyExtractionToDoc(doc, cfg.extract);
           if (cfg.watermark.enabled) await applyWatermarkToDoc(doc, cfg.watermark);
 
           const processedBytes = await doc.save({ useObjectStreams: true });
@@ -17540,9 +17562,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const arrayBuffer = await item.blob.arrayBuffer();
       const doc = await window.PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
 
-      if (cfg.rotate.enabled) applyRotationToDoc(doc, cfg.rotate);
-      if (cfg.delete.enabled) applyDeletionToDoc(doc, cfg.delete);
-      if (cfg.extract.enabled) applyExtractionToDoc(doc, cfg.extract);
       if (cfg.watermark.enabled) await applyWatermarkToDoc(doc, cfg.watermark);
 
       const outBytes = await doc.save({ useObjectStreams: true });
@@ -17555,68 +17574,6 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Error processing active PDF: ' + e.message);
     }
   };
-
-  // Helper transformers
-  function applyRotationToDoc(doc, rotCfg) {
-    const angle = rotCfg.angle || 90;
-    const scope = rotCfg.scope || 'all';
-    const total = doc.getPageCount();
-
-    for (let i = 0; i < total; i++) {
-      const pageNum = i + 1;
-      let shouldRotate = false;
-      if (scope === 'all') shouldRotate = true;
-      else if (scope === 'first' && pageNum === 1) shouldRotate = true;
-      else if (scope === 'odd' && pageNum % 2 !== 0) shouldRotate = true;
-      else if (scope === 'even' && pageNum % 2 === 0) shouldRotate = true;
-
-      if (shouldRotate) {
-        const page = doc.getPage(i);
-        const curr = page.getRotation().angle;
-        page.setRotation(window.PDFLib.degrees((curr + angle) % 360));
-      }
-    }
-  }
-
-  function applyDeletionToDoc(doc, delCfg) {
-    const mode = delCfg.mode || 'first';
-    const total = doc.getPageCount();
-    if (total <= 1) return;
-
-    if (mode === 'first') {
-      doc.removePage(0);
-    } else if (mode === 'last') {
-      doc.removePage(total - 1);
-    } else if (mode === 'custom' && delCfg.pages) {
-      const toDelete = new Set(delCfg.pages.split(',').map(s => parseInt(s.trim(), 10) - 1).filter(n => !isNaN(n) && n >= 0 && n < total));
-      const sorted = Array.from(toDelete).sort((a, b) => b - a);
-      sorted.forEach(idx => {
-        if (doc.getPageCount() > 1) doc.removePage(idx);
-      });
-    }
-  }
-
-  function applyExtractionToDoc(doc, extCfg) {
-    const mode = extCfg.mode || 'first';
-    const total = doc.getPageCount();
-    if (mode === 'first') {
-      while (doc.getPageCount() > 1) {
-        doc.removePage(doc.getPageCount() - 1);
-      }
-    } else if (mode === 'custom' && extCfg.range) {
-      const parts = extCfg.range.split('-').map(s => parseInt(s.trim(), 10));
-      const start = Math.max(1, parts[0] || 1);
-      const end = Math.min(total, parts[1] || start);
-      const keepIndices = new Set();
-      for (let p = start; p <= end; p++) keepIndices.add(p - 1);
-
-      for (let i = total - 1; i >= 0; i--) {
-        if (!keepIndices.has(i) && doc.getPageCount() > 1) {
-          doc.removePage(i);
-        }
-      }
-    }
-  }
 
   async function applyWatermarkToDoc(doc, wmCfg) {
     const font = await doc.embedFont(window.PDFLib.StandardFonts.Helvetica);
@@ -17640,15 +17597,24 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       } else {
         const text = wmCfg.text || 'CONFIDENTIAL';
-        if (wmCfg.pos === 'center') {
+        if (wmCfg.pos === 'diagonal' || wmCfg.pos === 'center') {
           page.drawText(text, {
             x: width / 2 - 120,
             y: height / 2,
             size: 42,
             font: fontBold,
-            color: rgb(0.85, 0.2, 0.2),
+            color: rgb(0.1, 0.12, 0.18),
             opacity: 0.28,
-            rotate: window.PDFLib.degrees(45)
+            rotate: window.PDFLib.degrees(35)
+          });
+        } else if (wmCfg.pos === 'footer') {
+          page.drawText(text, {
+            x: width / 2 - 50,
+            y: 25,
+            size: 11,
+            font: fontBold,
+            color: rgb(0.25, 0.28, 0.32),
+            opacity: 0.65
           });
         } else if (wmCfg.pos === 'top-right') {
           page.drawText(text, {
@@ -17688,6 +17654,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!batchPdfView || !batchPdfView.classList.contains('active')) return;
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
 
+    if (e.key === 'Escape') {
+      if (typeof batchConvertState !== 'undefined' && batchConvertState.activeDetailTool) { closeBatchConvertToolDetail(); return; }
+      if (typeof batchPdfState !== 'undefined' && batchPdfState.activeDetailTool) { closeBatchPdfToolDetail(); return; }
+      if (typeof batchState !== 'undefined' && batchState.activeDetailTool && typeof closeBatchToolDetail === 'function') { closeBatchToolDetail(); return; }
+    }
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
       navigateBatchPdf(-1);
