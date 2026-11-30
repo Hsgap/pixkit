@@ -3444,6 +3444,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const isFileInCat = (file, cat) => {
       if (cat === 'all') return true;
       const fileCat = file.category || getFileCategory(file);
+      const isBatch = fileCat === 'batch' || file.operation === 'batch' || (file.originTool && file.originTool.startsWith('batch-'));
+      if (cat === 'batch') return isBatch;
+      if (isBatch) return false;
       if (cat === 'convert') {
         return fileCat === 'convert' || (file.originTool && file.originTool.startsWith('convert-')) || (file.name && (file.name.includes('_converted') || file.name.includes('-converted') || file.name.endsWith('.ico') || file.name.endsWith('.svg') || file.name.endsWith('.heic')));
       }
@@ -3463,7 +3466,8 @@ document.addEventListener('DOMContentLoaded', () => {
       all: allFilesList.length,
       edit: allFilesList.filter(f => isFileInCat(f, 'edit')).length,
       convert: allFilesList.filter(f => isFileInCat(f, 'convert')).length,
-      pdf: allFilesList.filter(f => isFileInCat(f, 'pdf')).length
+      pdf: allFilesList.filter(f => isFileInCat(f, 'pdf')).length,
+      batch: allFilesList.filter(f => isFileInCat(f, 'batch')).length
     };
 
     // Update pill count badges in DOM
@@ -3475,6 +3479,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateCount('count-edit', counts.edit);
     updateCount('count-convert', counts.convert);
     updateCount('count-pdf', counts.pdf);
+    updateCount('count-batch', counts.batch);
 
     // Update active class on category pills
     const curCat = recentPageState.currentCategory || 'all';
@@ -3526,7 +3531,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // If filter yields 0 matches
     if (filteredList.length === 0) {
-      const catLabel = curCat === 'all' ? 'All' : (curCat === 'edit' ? 'Edit Images' : (curCat === 'convert' ? 'Convert' : 'PDF'));
+      const catLabel = curCat === 'all' ? 'All' : (curCat === 'batch' ? 'Batch' : (curCat === 'edit' ? 'Edit Images' : (curCat === 'convert' ? 'Convert' : 'PDF')));
       container.innerHTML = `
         <div class="recent-empty-search-state">
           <div class="recent-empty-search-icon">🔍</div>
@@ -3591,8 +3596,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const fmtLabel = getFormatBadgeLabel(file.name, file.type);
         const timeStr = formatDockTimeAgo(file.timestamp || Date.now());
         const sizeStr = formatFileSize(file.size);
-        const isPdfDoc = file.category === 'pdf' || (file.name && file.name.toLowerCase().endsWith('.pdf'));
-        const isConvertDoc = isFileInCat(file, 'convert');
+        const isBatchDoc = fileCat === 'batch' || file.operation === 'batch' || (file.originTool && file.originTool.startsWith('batch-'));
+        const isPdfDoc = !isBatchDoc && (file.category === 'pdf' || (file.name && file.name.toLowerCase().endsWith('.pdf')));
+        const isConvertDoc = !isBatchDoc && isFileInCat(file, 'convert');
         const opLabels = {
           'merge': 'Merged',
           'split': 'Split',
@@ -3604,9 +3610,10 @@ document.addEventListener('DOMContentLoaded', () => {
           'rasterize': 'Vector PNG',
           'favicon': 'Favicon',
           'base64': 'Base64',
-          'extract': 'Extracted'
+          'extract': 'Extracted',
+          'batch': 'Batch'
         };
-        const opBadge = file.operation ? (opLabels[file.operation] || file.operation.toUpperCase()) : (isPdfDoc ? 'Document' : (isConvertDoc ? 'Converted' : 'Edit'));
+        const opBadge = file.operation ? (opLabels[file.operation] || file.operation.toUpperCase()) : (isBatchDoc ? 'Batch' : (isPdfDoc ? 'Document' : (isConvertDoc ? 'Converted' : 'Edit')));
         const resStr = isPdfDoc ? 'PDF Document' : (file.width && file.height ? `${file.width} × ${file.height} px` : '');
         const metaStr = resStr ? `${resStr} · ${sizeStr}` : sizeStr;
         const canResume = top10GlobalNames.has(file.name);
@@ -7895,9 +7902,147 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // --- 2. Crop Tool Handlers ---
+  function syncBatchCustomCropInputs() {
+    const item = batchState.items[batchState.activeIndex];
+    const cr = batchState.configs.crop;
+    if (!item || !item.img || !cr.norm) return;
+    const sw = item.img.naturalWidth || 1;
+    const sh = item.img.naturalHeight || 1;
+    const xEl = document.getElementById('batch-crop-x');
+    const yEl = document.getElementById('batch-crop-y');
+    const wEl = document.getElementById('batch-crop-w');
+    const hEl = document.getElementById('batch-crop-h');
+    if (xEl) xEl.value = Math.round(cr.norm.x * sw);
+    if (yEl) yEl.value = Math.round(cr.norm.y * sh);
+    if (wEl) wEl.value = Math.max(10, Math.round(cr.norm.w * sw));
+    if (hEl) hEl.value = Math.max(10, Math.round(cr.norm.h * sh));
+  }
+
+  function syncBatchCustomCropOverlay() {
+    const overlay = document.getElementById('batch-crop-overlay');
+    const box = document.getElementById('batch-crop-box');
+    const cr = batchState.configs.crop;
+    const customPanel = document.getElementById('batch-custom-crop-controls');
+    const anchorGroup = document.getElementById('batch-crop-anchor-group');
+    const isCustom = cr && cr.enabled && cr.ratio === 'custom';
+    if (customPanel) customPanel.style.display = isCustom ? 'block' : 'none';
+    if (anchorGroup) anchorGroup.style.display = isCustom ? 'none' : 'block';
+
+    if (!overlay || !box) return;
+    if (isCustom && batchState.activeDetailTool === 'crop' && !batchState.compareOriginal && batchState.items.length) {
+      if (!cr.norm) cr.norm = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
+      overlay.style.display = 'block';
+      box.style.left = `${(cr.norm.x * 100).toFixed(3)}%`;
+      box.style.top = `${(cr.norm.y * 100).toFixed(3)}%`;
+      box.style.width = `${(cr.norm.w * 100).toFixed(3)}%`;
+      box.style.height = `${(cr.norm.h * 100).toFixed(3)}%`;
+      syncBatchCustomCropInputs();
+      bindBatchCropDrag();
+    } else {
+      overlay.style.display = 'none';
+    }
+  }
+
+  function bindBatchCropDrag() {
+    const overlay = document.getElementById('batch-crop-overlay');
+    const box = document.getElementById('batch-crop-box');
+    if (!overlay || !box || box.dataset.bound === '1') return;
+    box.dataset.bound = '1';
+    let dragMode = null, startX = 0, startY = 0, startNorm = null;
+
+    const onDown = (e) => {
+      const cr = batchState.configs.crop;
+      if (!cr || cr.ratio !== 'custom') return;
+      e.preventDefault();
+      e.stopPropagation();
+      const pt = e.touches ? e.touches[0] : e;
+      startX = pt.clientX;
+      startY = pt.clientY;
+      startNorm = { ...(cr.norm || { x: 0.1, y: 0.1, w: 0.8, h: 0.8 }) };
+      const corner = e.target.closest('.crop-box-corner');
+      dragMode = corner ? corner.dataset.dir : 'move';
+    };
+
+    const onMove = (e) => {
+      if (!dragMode || !startNorm) return;
+      const rect = overlay.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const pt = e.touches ? e.touches[0] : e;
+      const dx = (pt.clientX - startX) / rect.width;
+      const dy = (pt.clientY - startY) / rect.height;
+      let { x, y, w, h } = startNorm;
+      const minS = 0.05;
+      if (dragMode === 'move') {
+        x = Math.max(0, Math.min(1 - w, x + dx));
+        y = Math.max(0, Math.min(1 - h, y + dy));
+      } else {
+        if (dragMode.includes('w')) {
+          const nx = Math.max(0, Math.min(x + w - minS, x + dx));
+          w = w + (x - nx);
+          x = nx;
+        }
+        if (dragMode.includes('e')) {
+          w = Math.max(minS, Math.min(1 - x, w + dx));
+        }
+        if (dragMode.includes('n')) {
+          const ny = Math.max(0, Math.min(y + h - minS, y + dy));
+          h = h + (y - ny);
+          y = ny;
+        }
+        if (dragMode.includes('s')) {
+          h = Math.max(minS, Math.min(1 - y, h + dy));
+        }
+      }
+      batchState.configs.crop.norm = { x, y, w, h };
+      syncBatchCustomCropOverlay();
+    };
+
+    const onUp = () => {
+      if (!dragMode) return;
+      dragMode = null;
+      startNorm = null;
+      updateBatchToolStatusLabel('crop');
+      debouncedRecalculateBatchCompression();
+    };
+
+    box.addEventListener('mousedown', onDown);
+    box.addEventListener('touchstart', onDown, { passive: false });
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('mouseup', onUp);
+    window.addEventListener('touchend', onUp);
+  }
+
+  window.onBatchCustomCropInput = function () {
+    const item = batchState.items[batchState.activeIndex];
+    if (!item || !item.img) return;
+    const sw = item.img.naturalWidth || 1;
+    const sh = item.img.naturalHeight || 1;
+    let x = Math.max(0, parseInt(document.getElementById('batch-crop-x')?.value || 0, 10) || 0);
+    let y = Math.max(0, parseInt(document.getElementById('batch-crop-y')?.value || 0, 10) || 0);
+    let w = Math.max(10, parseInt(document.getElementById('batch-crop-w')?.value || sw, 10) || sw);
+    let h = Math.max(10, parseInt(document.getElementById('batch-crop-h')?.value || sh, 10) || sh);
+    x = Math.min(x, sw - 10);
+    y = Math.min(y, sh - 10);
+    w = Math.min(w, sw - x);
+    h = Math.min(h, sh - y);
+    batchState.configs.crop.norm = { x: x / sw, y: y / sh, w: w / sw, h: h / sh };
+    syncBatchCustomCropOverlay();
+    debouncedRecalculateBatchCompression();
+  };
+
+  window.resetBatchCustomCrop = function () {
+    batchState.configs.crop.norm = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
+    syncBatchCustomCropOverlay();
+    debouncedRecalculateBatchCompression();
+  };
+
   window.setBatchCropRatio = function (ratio, btn) {
     batchState.configs.crop.ratio = ratio;
     batchState.configs.crop.enabled = (ratio !== 'original');
+    if (ratio === 'custom' && !batchState.configs.crop.norm) {
+      batchState.configs.crop.norm = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
+    }
     const group = btn ? btn.parentElement : null;
     if (group) {
       group.querySelectorAll('.preset-card').forEach(c => c.classList.remove('active'));
@@ -9002,10 +9147,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const activeCfg = (item && item.hasCustom && item.customConfigs) ? item.customConfigs : batchState.globalConfigs;
 
-    // Step 1: Crop Aspect Ratio
+    // Step 1: Crop Aspect Ratio or Custom Freeform
     let sx = 0, sy = 0, cw = sw, ch = sh;
     const cropCfg = activeCfg.crop;
-    if (cropCfg.enabled && cropCfg.ratio !== 'original') {
+    const editingCustomCropLive = !forExport && batchState.activeDetailTool === 'crop' && cropCfg.ratio === 'custom';
+    if (cropCfg.enabled && cropCfg.ratio === 'custom' && cropCfg.norm && !editingCustomCropLive) {
+      const n = cropCfg.norm;
+      sx = Math.max(0, Math.min(sw - 10, Math.round(n.x * sw)));
+      sy = Math.max(0, Math.min(sh - 10, Math.round(n.y * sh)));
+      cw = Math.max(10, Math.min(sw - sx, Math.round(n.w * sw)));
+      ch = Math.max(10, Math.min(sh - sy, Math.round(n.h * sh)));
+    } else if (cropCfg.enabled && cropCfg.ratio !== 'original' && cropCfg.ratio !== 'custom') {
       const parts = cropCfg.ratio.split(':');
       if (parts.length === 2) {
         const targetRatio = parseFloat(parts[0]) / parseFloat(parts[1]);
@@ -9296,6 +9448,10 @@ document.addEventListener('DOMContentLoaded', () => {
       wrapper.style.height = `${dispH}px`;
     }
 
+    if (typeof syncBatchCustomCropOverlay === 'function') {
+      syncBatchCustomCropOverlay();
+    }
+
     // Sync batch blur overlay if active
     const blurOverlay = document.getElementById('canvas-batch-blur-overlay');
     if (blurOverlay) {
@@ -9394,6 +9550,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const zipName = `pixkit_batch_processed_${Date.now()}.zip`;
       triggerBlobDownload(zipBlob, zipName);
+      if (window.recordRecentFile) {
+        const srcs = batchState.items.map(it => ({ name: it.name, size: it.size || 0, type: it.type || 'image/jpeg', thumbUrl: it.thumbUrl || '' }));
+        window.recordRecentFile(`Batch Image Edit (${total} files)`, zipBlob.size, 'application/zip', 0, 0, 'batch', zipBlob, srcs[0]?.thumbUrl || null, 'batch-edit', srcs, 'batch');
+      }
 
       showToast(`🎉 Processed and downloaded all ${total} images in ZIP!`);
     } catch (err) {
@@ -12651,6 +12811,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const zipName = `pixkit_batch_converted_${Date.now()}.zip`;
         triggerBlobDownload(zipBlob, zipName);
+        if (window.recordRecentFile) {
+          const srcs = batchConvertState.items.map(it => ({ name: it.name, size: it.size || 0, type: it.type || 'image/jpeg', thumbUrl: it.thumbUrl || '' }));
+          window.recordRecentFile(`Batch Convert (${total} files)`, zipBlob.size, 'application/zip', 0, 0, 'batch', zipBlob, srcs[0]?.thumbUrl || null, 'batch-convert', srcs, 'batch');
+        }
 
         showToast(`🎉 Converted and downloaded all ${total} files in ZIP!`);
       }
@@ -17522,6 +17686,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
         triggerBlobDownload(zipBlob, `pixkit_pdf_images_${Date.now()}.zip`);
+        if (window.recordRecentFile) {
+          const srcs = batchPdfState.items.map(it => ({ name: it.name, size: it.size || 0, type: 'application/pdf', thumbUrl: it.thumbUrl || '' }));
+          window.recordRecentFile(`Batch PDF to Images (${batchPdfState.items.length} PDFs)`, zipBlob.size, 'application/zip', 0, 0, 'batch', zipBlob, srcs[0]?.thumbUrl || null, 'batch-pdf', srcs, 'batch');
+        }
         showToast(`🎉 Rendered and downloaded all PDF pages as images in ZIP!`);
       } else {
         // Separate Processed PDFs packaged in a ZIP
@@ -17540,6 +17708,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
         triggerBlobDownload(zipBlob, `pixkit_batch_pdf_${Date.now()}.zip`);
+        if (window.recordRecentFile) {
+          const srcs = batchPdfState.items.map(it => ({ name: it.name, size: it.size || 0, type: 'application/pdf', thumbUrl: it.thumbUrl || '' }));
+          window.recordRecentFile(`Batch PDF (${batchPdfState.items.length} PDFs)`, zipBlob.size, 'application/zip', 0, 0, 'batch', zipBlob, srcs[0]?.thumbUrl || null, 'batch-pdf', srcs, 'batch');
+        }
         showToast(`🎉 Processed and downloaded all ${batchPdfState.items.length} PDF documents in ZIP!`);
       }
     } catch (err) {
