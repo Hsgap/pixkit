@@ -2855,15 +2855,27 @@
                     </div>
                   </div>
                   <div class="form-group" id="batch-custom-crop-controls" style="display:none;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                       <label class="form-label" style="margin:0;">Custom Crop Coordinates (px)</label>
-                      <button type="button" class="chip-btn" onclick="resetBatchCustomCrop()" style="padding:3px 9px;font-size:11px;">Reset Box</button>
+                      <button type="button" class="chip-btn" onclick="resetBatchCustomCrop()" style="padding:4px 10px;font-size:11px;">↺ Reset Box</button>
                     </div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                      <div><label style="font-size:11px;color:var(--muted);">X Offset</label><input type="number" id="batch-crop-x" class="form-input" min="0" oninput="onBatchCustomCropInput()"></div>
-                      <div><label style="font-size:11px;color:var(--muted);">Y Offset</label><input type="number" id="batch-crop-y" class="form-input" min="0" oninput="onBatchCustomCropInput()"></div>
-                      <div><label style="font-size:11px;color:var(--muted);">Width</label><input type="number" id="batch-crop-w" class="form-input" min="10" oninput="onBatchCustomCropInput()"></div>
-                      <div><label style="font-size:11px;color:var(--muted);">Height</label><input type="number" id="batch-crop-h" class="form-input" min="10" oninput="onBatchCustomCropInput()"></div>
+                    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;">
+                      <div style="min-width:0;">
+                        <label style="display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;">X Offset</label>
+                        <input type="number" id="batch-crop-x" class="input-text" style="width:100%;box-sizing:border-box;" min="0" oninput="onBatchCustomCropInput()">
+                      </div>
+                      <div style="min-width:0;">
+                        <label style="display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;">Y Offset</label>
+                        <input type="number" id="batch-crop-y" class="input-text" style="width:100%;box-sizing:border-box;" min="0" oninput="onBatchCustomCropInput()">
+                      </div>
+                      <div style="min-width:0;">
+                        <label style="display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;">Width</label>
+                        <input type="number" id="batch-crop-w" class="input-text" style="width:100%;box-sizing:border-box;" min="10" oninput="onBatchCustomCropInput()">
+                      </div>
+                      <div style="min-width:0;">
+                        <label style="display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;">Height</label>
+                        <input type="number" id="batch-crop-h" class="input-text" style="width:100%;box-sizing:border-box;" min="10" oninput="onBatchCustomCropInput()">
+                      </div>
                     </div>
                     <p style="margin:8px 0 0;font-size:11px;color:var(--muted);">Drag the box or corners directly on the preview image.</p>
                   </div>
