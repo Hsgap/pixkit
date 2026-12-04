@@ -4775,6 +4775,31 @@ body.dock-is-dragging * {
   flex-shrink: 0;
 }
 
+.recent-card-batch-grid {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--stage);
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.recent-card-batch-grid img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.recent-card-batch-cell-empty {
+  background: var(--soft);
+}
+
 .recent-card-icon-tile {
   width: 48px;
   height: 48px;
@@ -5193,6 +5218,23 @@ body.dock-is-dragging * {
   flex-shrink: 0;
 }
 
+.pdf-sources-dialog {
+  max-width: 720px !important;
+  width: 92vw !important;
+}
+
+.pdf-sources-dialog .modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pdf-sources-dialog .modal-footer button {
+  white-space: nowrap;
+}
+
 .source-btn {
   display: inline-flex;
   align-items: center;
@@ -5206,6 +5248,28 @@ body.dock-is-dragging * {
   background: var(--white);
   color: var(--ink);
   transition: all var(--transition-fast);
+}
+
+.source-btn.source-btn-stacked {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 12px;
+  min-width: 88px;
+  line-height: 1.15;
+}
+
+.source-btn.source-btn-stacked .source-btn-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.source-btn.source-btn-stacked small {
+  font-size: 9.5px;
+  font-weight: 600;
+  opacity: 0.72;
 }
 
 .source-btn:hover {
@@ -5225,7 +5289,45 @@ body.dock-is-dragging * {
 }
 
 [data-theme="dark"] .source-btn {
-  background: var(--surface);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--ink);
+}
+
+[data-theme="dark"] .source-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+[data-theme="dark"] .source-btn.btn-primary-source {
+  background: var(--lime);
+  border-color: var(--accent-lime-border);
+  color: #121310;
+}
+
+[data-theme="dark"] .source-btn.btn-primary-source:hover {
+  background: var(--lime-hover);
+}
+
+[data-theme="dark"] .source-file-item {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+[data-theme="dark"] .source-file-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+[data-theme="dark"] .pdf-sources-meta-bar {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.09);
+  color: var(--ink);
+}
+
+[data-theme="dark"] .recent-action-btn.btn-expand {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
   color: var(--ink);
 }
 

@@ -1417,6 +1417,8 @@ document.addEventListener('DOMContentLoaded', () => {
       initBlurCanvas();
     } else if (toolId === 'batch-edit') {
       initBatchEditStage();
+    } else if (toolId === 'upscale') {
+      if (window.initWebUpscaleStage) window.initWebUpscaleStage();
     } else if (toolId === 'convert-format') {
       initConvertFormatStage();
     } else if (toolId === 'convert-heic') {
@@ -1708,10 +1710,12 @@ document.addEventListener('DOMContentLoaded', () => {
       // Sanitize sourceFiles for localStorage (lightweight metadata)
       const lightSourceFiles = Array.isArray(sourceFiles) ? sourceFiles.map(s => ({
         name: s.name,
+        origName: s.origName || s.name,
         size: s.size || 0,
+        origSize: s.origSize || s.size || 0,
         type: s.type || 'application/pdf',
         pageCount: s.pageCount || 1,
-        thumbUrl: s.thumbUrl ? (s.thumbUrl.length < 5000 ? s.thumbUrl : null) : null
+        thumbUrl: s.thumbUrl ? (s.thumbUrl.length < 18000 ? s.thumbUrl : null) : null
       })) : null;
 
       let recents = JSON.parse(localStorage.getItem('pixkit_recent_files') || '[]');
@@ -2619,9 +2623,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const totalBytes = sourceFiles.reduce((acc, s) => acc + (s.size || 0), 0);
     const opLabel = (fileMeta?.operation || storageRecord?.operation || 'combined').toUpperCase();
+    const isUpscaleParent = (fileMeta?.operation === 'upscale' || storageRecord?.operation === 'upscale');
 
     if (metaBar) {
-      metaBar.innerHTML = `
+      metaBar.innerHTML = isUpscaleParent ? `
+        <div><strong>Operation:</strong> ${opLabel}</div>
+        <div><strong>Photos:</strong> ${sourceFiles.length}</div>
+      ` : `
         <div><strong>Operation:</strong> ${opLabel}</div>
         <div><strong>Input Files:</strong> ${sourceFiles.length}</div>
         <div><strong>Combined Size:</strong> ${formatFileSize(totalBytes)}</div>
@@ -2641,6 +2649,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sourceFiles.forEach((src, idx) => {
         const isPdf = (src.type && src.type.includes('pdf')) || (src.name && src.name.toLowerCase().endsWith('.pdf'));
         const sizeStr = formatFileSize(src.size || 0);
+        const origSizeStr = formatFileSize(src.origSize || 0);
         const metaStr = isPdf ? `PDF Document · ${sizeStr}${src.pageCount ? ` · ${src.pageCount} Page${src.pageCount > 1 ? 's' : ''}` : ''}` : `Image · ${sizeStr}`;
 
         html += `
@@ -2658,17 +2667,28 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="recent-picker-thumb-placeholder"><i class="fa-regular fa-image"></i></div>
               `)}
               <div class="source-file-details">
-                <div class="source-file-name" title="${escapeDockHtml(src.name)}">${escapeDockHtml(src.name)}</div>
-                <div class="source-file-meta">${metaStr}</div>
+                <div class="source-file-name" title="${escapeDockHtml(src.name)}" ${isUpscaleParent ? 'style="margin-bottom:0;"' : ''}>${escapeDockHtml(src.name)}</div>
+                ${isUpscaleParent ? '' : `<div class="source-file-meta">${metaStr}</div>`}
               </div>
             </div>
             <div class="source-file-actions">
-              <button type="button" class="source-btn" onclick="downloadSourceItem('${escapeDockHtml(parentName)}', ${idx}, event)" title="Download this original file">
-                <i class="fa-solid fa-download"></i> <span>Download</span>
-              </button>
-              <button type="button" class="source-btn btn-primary-source" onclick="openSourceItemInStudio('${escapeDockHtml(parentName)}', ${idx}, event)" title="Open in Studio">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i> <span>Open</span>
-              </button>
+              ${isUpscaleParent ? `
+                <button type="button" class="source-btn source-btn-stacked" onclick="downloadSourceItem('${escapeDockHtml(parentName)}', ${idx}, event)" title="Download original file">
+                  <span class="source-btn-top"><i class="fa-solid fa-download"></i> <span>Original</span></span>
+                  <small>${origSizeStr}</small>
+                </button>
+                <button type="button" class="source-btn source-btn-stacked btn-primary-source" onclick="downloadUpscaledSourceItem('${escapeDockHtml(parentName)}', ${idx}, event)" title="Download upscaled file">
+                  <span class="source-btn-top"><i class="fa-solid fa-wand-magic-sparkles"></i> <span>Upscaled</span></span>
+                  <small>${sizeStr}</small>
+                </button>
+              ` : `
+                <button type="button" class="source-btn" onclick="downloadSourceItem('${escapeDockHtml(parentName)}', ${idx}, event)" title="Download original file">
+                  <i class="fa-solid fa-download"></i> <span>Original</span>
+                </button>
+                <button type="button" class="source-btn btn-primary-source" onclick="openSourceItemInStudio('${escapeDockHtml(parentName)}', ${idx}, event)" title="Open in Studio">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i> <span>Open</span>
+                </button>
+              `}
             </div>
           </div>
         `;
@@ -2677,13 +2697,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (footerEl) {
+      const isUpscaleFooter = (fileMeta?.operation === 'upscale' || storageRecord?.operation === 'upscale');
       footerEl.innerHTML = `
         <button type="button" class="btn-secondary" onclick="closePdfSourcesModal()" style="padding:8px 16px; font-size:12px; font-weight:700;">
           Close
         </button>
         ${sourceFiles.length > 1 ? `
-          <button type="button" class="btn-primary" onclick="downloadAllSourceItemsZip('${escapeDockHtml(parentName)}', event)" style="padding:8px 18px; font-size:12px; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
-            <i class="fa-solid fa-file-zipper"></i> <span>Download All Sources (ZIP)</span>
+          <button type="button" class="${isUpscaleFooter ? 'btn-secondary' : 'btn-primary'}" onclick="downloadAllSourceItemsZip('${escapeDockHtml(parentName)}', event)" style="padding:8px 18px; font-size:12px; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+            <i class="fa-solid fa-file-zipper"></i> <span>${isUpscaleFooter ? 'Download Originals (ZIP)' : 'Download All Sources (ZIP)'}</span>
+          </button>
+        ` : ''}
+        ${isUpscaleFooter ? `
+          <button type="button" class="btn-primary" onclick="downloadRecentFileItem('${escapeDockHtml(parentName)}', event)" style="padding:8px 18px; font-size:12px; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> <span>Download Upscaled (ZIP)</span>
           </button>
         ` : ''}
       `;
@@ -2719,6 +2745,25 @@ document.addEventListener('DOMContentLoaded', () => {
       console.warn('Error downloading source file:', e);
     }
     showToast('Source file buffer not found in cache');
+  };
+
+  window.downloadUpscaledSourceItem = async function (parentName, index, event) {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    try {
+      const record = await PixKitStorage.getRecentFile(parentName);
+      const src = record && record.sourceFiles && record.sourceFiles[index];
+      if (src && src.upscaledBlob) {
+        triggerBlobDownload(src.upscaledBlob, src.name || 'upscaled.png');
+        showToast(`Downloaded upscaled: ${src.name || 'upscaled.png'}`);
+        return;
+      }
+    } catch (e) {
+      console.warn('Error downloading upscaled item:', e);
+    }
+    showToast('Upscaled file buffer not found in cache');
   };
 
   window.openSourceItemInStudio = async function (parentName, index, event) {
@@ -3444,6 +3489,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const isFileInCat = (file, cat) => {
       if (cat === 'all') return true;
       const fileCat = file.category || getFileCategory(file);
+      const isUpscale = file.operation === 'upscale' || file.originTool === 'upscale' || fileCat === 'upscale';
+      if (isUpscale) return cat === 'upscale';
       const isBatch = fileCat === 'batch' || file.operation === 'batch' || (file.originTool && file.originTool.startsWith('batch-'));
       if (cat === 'batch') return isBatch;
       if (isBatch) return false;
@@ -3467,7 +3514,8 @@ document.addEventListener('DOMContentLoaded', () => {
       edit: allFilesList.filter(f => isFileInCat(f, 'edit')).length,
       convert: allFilesList.filter(f => isFileInCat(f, 'convert')).length,
       pdf: allFilesList.filter(f => isFileInCat(f, 'pdf')).length,
-      batch: allFilesList.filter(f => isFileInCat(f, 'batch')).length
+      batch: allFilesList.filter(f => isFileInCat(f, 'batch')).length,
+      upscale: allFilesList.filter(f => isFileInCat(f, 'upscale')).length
     };
 
     // Update pill count badges in DOM
@@ -3480,6 +3528,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateCount('count-convert', counts.convert);
     updateCount('count-pdf', counts.pdf);
     updateCount('count-batch', counts.batch);
+    updateCount('count-upscale', counts.upscale);
 
     // Update active class on category pills
     const curCat = recentPageState.currentCategory || 'all';
@@ -3531,7 +3580,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // If filter yields 0 matches
     if (filteredList.length === 0) {
-      const catLabel = curCat === 'all' ? 'All' : (curCat === 'batch' ? 'Batch' : (curCat === 'edit' ? 'Edit Images' : (curCat === 'convert' ? 'Convert' : 'PDF')));
+      const catLabel = curCat === 'all' ? 'All' : (curCat === 'upscale' ? 'Upscaled' : (curCat === 'batch' ? 'Batch' : (curCat === 'edit' ? 'Edit Images' : (curCat === 'convert' ? 'Convert' : 'PDF'))));
       container.innerHTML = `
         <div class="recent-empty-search-state">
           <div class="recent-empty-search-icon">🔍</div>
@@ -3597,6 +3646,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const timeStr = formatDockTimeAgo(file.timestamp || Date.now());
         const sizeStr = formatFileSize(file.size);
         const fileCat = file.category || getFileCategory(file);
+        const isUpscaleDoc = file.operation === 'upscale' || file.originTool === 'upscale';
         const isBatchDoc = fileCat === 'batch' || file.operation === 'batch' || (file.originTool && file.originTool.startsWith('batch-'));
         const isPdfDoc = !isBatchDoc && (fileCat === 'pdf' || (file.name && file.name.toLowerCase().endsWith('.pdf')));
         const isConvertDoc = !isBatchDoc && isFileInCat(file, 'convert');
@@ -3612,33 +3662,20 @@ document.addEventListener('DOMContentLoaded', () => {
           'favicon': 'Favicon',
           'base64': 'Base64',
           'extract': 'Extracted',
-          'batch': 'Batch'
+          'batch': 'Batch',
+          'upscale': 'Upscaled'
         };
         const opBadge = file.operation ? (opLabels[file.operation] || file.operation.toUpperCase()) : (isBatchDoc ? 'Batch' : (isPdfDoc ? 'Document' : (isConvertDoc ? 'Converted' : 'Edit')));
         const resStr = isPdfDoc ? 'PDF Document' : (file.width && file.height ? `${file.width} × ${file.height} px` : '');
         const metaStr = resStr ? `${resStr} · ${sizeStr}` : sizeStr;
         const canResume = top10GlobalNames.has(file.name);
         const hasSources = Array.isArray(file.sourceFiles) && file.sourceFiles.length > 0;
+        const batchThumbs = isBatchDoc && hasSources ? file.sourceFiles.map(s => s.thumbUrl).filter(Boolean).slice(0, 4) : [];
         const actionClass = canResume && hasSources ? 'has-three-actions' : (hasSources ? 'has-two-actions' : '');
 
-        html += `
-          <div class="recent-file-card ${canResume ? '' : 'no-resume'}" style="--card-index: ${index};" onclick="${canResume ? `openRecentFromPage('${escapeDockHtml(file.name)}', false, event)` : `downloadRecentFileItem('${escapeDockHtml(file.name)}', event)`}">
-            <div class="recent-card-top">
-              <div class="recent-card-badges">
-                <span class="recent-fmt-badge ${isPdfDoc ? 'recent-fmt-badge-pdf' : (isConvertDoc ? 'recent-fmt-badge-convert' : '')}">${fmtLabel}</span>
-                <span class="recent-cat-badge ${isPdfDoc ? 'recent-cat-badge-pdf' : (isConvertDoc ? 'recent-cat-badge-convert' : '')}">${isPdfDoc ? opBadge : (isConvertDoc ? opBadge : 'Edit')}</span>
-                ${hasSources ? `
-                  <button type="button" class="recent-sources-chip ${isConvertDoc && !isPdfDoc ? 'recent-sources-chip-convert' : ''}" onclick="openPdfSourcesModal('${escapeDockHtml(file.name)}', event)" title="Click to view all ${file.sourceFiles.length} source file${file.sourceFiles.length > 1 ? 's' : ''} used">
-                    <i class="fa-solid fa-layer-group"></i> <span>${file.sourceFiles.length} Source${file.sourceFiles.length > 1 ? 's' : ''}</span>
-                  </button>
-                ` : ''}
-                <span class="recent-time-ago">${timeStr}</span>
-                ${!canResume ? '<span class="recent-cat-badge" style="background:var(--soft); color:var(--muted); font-size:9.5px; border:1px solid var(--line);" title="Older file archived to optimize browser memory">Download Only</span>' : ''}
-              </div>
-              <button class="recent-card-delete-btn" onclick="deleteRecentFileItem('${escapeDockHtml(file.name)}', event)" title="Remove from recents" aria-label="Remove ${escapeDockHtml(file.name)} from history">✕</button>
-            </div>
-            <div class="recent-card-main">
-              ${file.previewUrl ? `
+        const thumbHtml = batchThumbs.length >= 2
+          ? `<div class="recent-card-batch-grid">${[0, 1, 2, 3].map(idx => batchThumbs[idx] ? `<img src="${batchThumbs[idx]}" alt="Preview ${idx + 1}">` : `<div class="recent-card-batch-cell-empty"></div>`).join('')}</div>`
+          : (file.previewUrl ? `
                 <img class="recent-card-thumb" src="${file.previewUrl}" alt="${escapeDockHtml(file.name)} thumbnail">
               ` : (isPdfDoc ? `
                 <div class="recent-card-pdf-tile">
@@ -3647,26 +3684,73 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
               ` : `
                 <div class="recent-card-icon-tile"><i class="fa-regular fa-image"></i></div>
-              `)}
+              `));
+
+        html += `
+          <div class="recent-file-card ${canResume ? '' : 'no-resume'}" style="--card-index: ${index};" onclick="${canResume && !isBatchDoc ? `openRecentFromPage('${escapeDockHtml(file.name)}', false, event)` : `downloadRecentFileItem('${escapeDockHtml(file.name)}', event)`}">
+            <div class="recent-card-top">
+              <div class="recent-card-badges">
+                <span class="recent-fmt-badge ${isPdfDoc ? 'recent-fmt-badge-pdf' : (isConvertDoc ? 'recent-fmt-badge-convert' : '')}">${fmtLabel}</span>
+                <span class="recent-cat-badge ${isPdfDoc ? 'recent-cat-badge-pdf' : (isConvertDoc ? 'recent-cat-badge-convert' : '')}">${isBatchDoc && isUpscaleDoc ? 'Batch Upscale' : (isPdfDoc ? opBadge : (isConvertDoc ? opBadge : (isUpscaleDoc ? 'Upscaled' : 'Edit')))}</span>
+                ${hasSources ? `
+                  <button type="button" class="recent-sources-chip ${isConvertDoc && !isPdfDoc ? 'recent-sources-chip-convert' : ''}" onclick="openPdfSourcesModal('${escapeDockHtml(file.name)}', event)" title="Click to view all ${file.sourceFiles.length} file${file.sourceFiles.length > 1 ? 's' : ''}">
+                    <i class="fa-solid fa-layer-group"></i> <span>${file.sourceFiles.length} ${isUpscaleDoc ? (file.sourceFiles.length > 1 ? 'Photos' : 'Original') : `Source${file.sourceFiles.length > 1 ? 's' : ''}`}</span>
+                  </button>
+                ` : ''}
+                <span class="recent-time-ago">${timeStr}</span>
+                ${!canResume ? '<span class="recent-cat-badge" style="background:var(--soft); color:var(--muted); font-size:9.5px; border:1px solid var(--line);" title="Older file archived to optimize browser memory">Download Only</span>' : ''}
+              </div>
+              <button class="recent-card-delete-btn" onclick="deleteRecentFileItem('${escapeDockHtml(file.name)}', event)" title="Remove from recents" aria-label="Remove ${escapeDockHtml(file.name)} from history">✕</button>
+            </div>
+            <div class="recent-card-main">
+              ${thumbHtml}
               <div class="recent-card-texts">
                 <div class="recent-card-title">${escapeDockHtml(file.name)}</div>
                 <div class="recent-card-meta">${metaStr}</div>
               </div>
             </div>
-            <div class="recent-card-actions ${actionClass}">
-              ${canResume ? `
-                <button type="button" class="recent-action-btn btn-resume" onclick="openRecentFromPage('${escapeDockHtml(file.name)}', false, event)" title="Open in editor to continue editing">
-                  <i class="fa-solid fa-pen-to-square"></i> <span>Open in Edit</span>
+            <div class="recent-card-actions ${isUpscaleDoc ? ((isBatchDoc || canResume) && hasSources ? 'has-three-actions' : (hasSources ? 'has-two-actions' : '')) : actionClass}">
+              ${isUpscaleDoc ? `
+                ${isBatchDoc && hasSources ? `
+                  <button type="button" class="recent-action-btn btn-resume" onclick="downloadAllSourceItemsZip('${escapeDockHtml(file.name)}', event)" title="Download original photos (ZIP)">
+                    <i class="fa-solid fa-download"></i> <span>Original</span>
+                  </button>
+                  <button type="button" class="recent-action-btn btn-expand" onclick="openPdfSourcesModal('${escapeDockHtml(file.name)}', event)" title="Expand batch to see all upscaled photos">
+                    <i class="fa-solid fa-up-right-and-down-left-from-center"></i> <span>Expand</span>
+                  </button>
+                  <button type="button" class="recent-action-btn btn-download" onclick="downloadRecentFileItem('${escapeDockHtml(file.name)}', event)" title="Download upscaled photos (ZIP)">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> <span>Upscaled</span>
+                  </button>
+                ` : `
+                  ${canResume ? `
+                    <button type="button" class="recent-action-btn btn-resume" onclick="openRecentFromPage('${escapeDockHtml(file.name)}', false, event)" title="Open in editor to continue editing">
+                      <i class="fa-solid fa-pen-to-square"></i> <span>Edit</span>
+                    </button>
+                  ` : ''}
+                  ${hasSources ? `
+                    <button type="button" class="recent-action-btn btn-expand" onclick="downloadSourceItem('${escapeDockHtml(file.name)}', 0, event)" title="Download original photo">
+                      <i class="fa-solid fa-download"></i> <span>Original</span>
+                    </button>
+                  ` : ''}
+                  <button type="button" class="recent-action-btn btn-download" onclick="downloadRecentFileItem('${escapeDockHtml(file.name)}', event)" title="Download upscaled photo">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> <span>Upscaled</span>
+                  </button>
+                `}
+              ` : `
+                ${canResume ? `
+                  <button type="button" class="recent-action-btn btn-resume" onclick="openRecentFromPage('${escapeDockHtml(file.name)}', false, event)" title="Open in editor to continue editing">
+                    <i class="fa-solid fa-pen-to-square"></i> <span>Open in Edit</span>
+                  </button>
+                ` : ''}
+                ${hasSources ? `
+                  <button type="button" class="recent-action-btn btn-expand" onclick="openPdfSourcesModal('${escapeDockHtml(file.name)}', event)" title="View all source files used to create this document">
+                    <i class="fa-solid fa-up-right-and-down-left-from-center"></i> <span>Expand</span>
+                  </button>
+                ` : ''}
+                <button type="button" class="recent-action-btn btn-download" onclick="downloadRecentFileItem('${escapeDockHtml(file.name)}', event)" title="Download the latest edited file directly">
+                  <i class="fa-solid fa-download"></i> <span>Download Last Edit</span>
                 </button>
-              ` : ''}
-              ${hasSources ? `
-                <button type="button" class="recent-action-btn btn-expand" onclick="openPdfSourcesModal('${escapeDockHtml(file.name)}', event)" title="View all source files used to create this document">
-                  <i class="fa-solid fa-up-right-and-down-left-from-center"></i> <span>Expand</span>
-                </button>
-              ` : ''}
-              <button type="button" class="recent-action-btn btn-download" onclick="downloadRecentFileItem('${escapeDockHtml(file.name)}', event)" title="Download the latest edited file directly">
-                <i class="fa-solid fa-download"></i> <span>Download Last Edit</span>
-              </button>
+              `}
             </div>
           </div>
         `;

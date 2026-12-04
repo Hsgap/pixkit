@@ -570,6 +570,25 @@
             </div>
           </div>
 
+          <!-- 11. AI Image Upscaler (Localhost / Testing Only) -->
+          <div class="tool-row-card dev-only-tool" id="tool-card-upscale" onclick="openToolWorkspace('upscale')">
+            <div class="tool-row-left">
+              <div class="tool-icon-box">✦</div>
+              <div class="tool-row-info">
+                <div class="tool-row-header">
+                  <strong>AI Image Upscaler</strong>
+                  <span class="tool-number-badge">11</span>
+                  <span class="tool-tag" style="background:rgba(215,243,106,0.18); color:var(--ink); font-size:10px; padding:2px 7px; border-radius:10px; margin-left:6px; font-weight:700;">Beta</span>
+                </div>
+                <p>2×, 3× &amp; 4× client-side AI super-resolution via ONNX Runtime WebGPU &amp; WASM</p>
+              </div>
+            </div>
+            <div class="tool-row-right">
+              <span class="tool-tag">WebGPU · Offline</span>
+              <div class="tool-arrow">→</div>
+            </div>
+          </div>
+
 
         </div>
       </section>
@@ -1002,6 +1021,10 @@
             <button class="recent-filter-pill" data-cat="batch" onclick="setRecentCategoryFilter('batch')" role="tab" aria-selected="false">
               <span>Batch</span>
               <span class="pill-count" id="count-batch">0</span>
+            </button>
+            <button class="recent-filter-pill" data-cat="upscale" onclick="setRecentCategoryFilter('upscale')" role="tab" aria-selected="false">
+              <span>Upscaled</span>
+              <span class="pill-count" id="count-upscale">0</span>
             </button>
           </div>
 
@@ -1577,6 +1600,248 @@
 
       <!-- ============================================================== -->
       <!-- TOOL 4 WORKSPACE: COMPRESS                                     -->
+      <!-- ============================================================== -->
+      <!-- TOOL 11: AI IMAGE UPSCALER (ONNX WebGPU + WASM, Localhost Only) -->
+      <!-- ============================================================== -->
+      <section class="view" id="tool-upscale-view">
+        <style>
+          #tool-upscale-view .upscale-model-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+          #tool-upscale-view .upscale-model-card{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1.5px solid #dfe1d7;background:#f4f5ef;color:#1d1f18;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+          #tool-upscale-view .upscale-model-card:hover{border-color:#98b82e}
+          #tool-upscale-view .upscale-model-card.active{border-color:#688a0d;background:#edf6cf}
+          #tool-upscale-view .upscale-model-card strong{display:block;font-size:13px;font-weight:700;line-height:1.25;color:inherit}
+          #tool-upscale-view .upscale-model-card small{display:block;font-size:11px;opacity:0.72;margin-top:1px;line-height:1.25;color:inherit}
+          #tool-upscale-view .upscale-model-right{display:flex;align-items:center;gap:6px;flex-shrink:0}
+          #tool-upscale-view .upscale-model-size{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,0.07);color:#3a3d33;white-space:nowrap}
+          #tool-upscale-view .upscale-model-size.cached{background:#dceaa9;color:#354a05}
+          #tool-upscale-view .upscale-info-btn{width:20px;height:20px;border-radius:50%;border:1px solid rgba(0,0,0,0.18);background:rgba(255,255,255,0.7);color:#4d5244;font-size:11px;font-weight:800;font-family:Georgia,serif;font-style:italic;display:grid;place-items:center;cursor:help;transition:background .15s,border-color .15s,color .15s}
+          #tool-upscale-view .upscale-info-btn:hover{background:#1a1c16;border-color:#1a1c16;color:#d7f36a}
+          [data-theme="dark"] #tool-upscale-view .upscale-info-btn{border-color:rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#c7cac0}
+          [data-theme="dark"] #tool-upscale-view .upscale-info-btn:hover{background:#d7f36a;border-color:#d7f36a;color:#15170d}
+          #web-upscale-info-popover{position:fixed;z-index:9999;width:250px;padding:13px 14px;border-radius:14px;background:#ffffff;border:1px solid #dfe1d7;box-shadow:0 16px 38px rgba(0,0,0,0.14);color:#1d1f18;pointer-events:none;opacity:0;transform:translateY(10px);transition:opacity 0.22s cubic-bezier(0.16,1,0.3,1),transform 0.22s cubic-bezier(0.16,1,0.3,1)}
+          #web-upscale-info-popover.visible{opacity:1;transform:translateY(0)}
+          [data-theme="dark"] #web-upscale-info-popover{background:#1c1e18;border-color:#32362a;color:#f2f3ec;box-shadow:0 18px 42px rgba(0,0,0,0.55)}
+          #tool-upscale-view #web-upscale-progress-wrap{background:#f4f5ef;border:1px solid #dfe1d7;color:#1d1f18}
+          #tool-upscale-view #web-upscale-progress-pct{color:#4d6b08}
+          [data-theme="dark"] #tool-upscale-view .upscale-model-card{background:#1b1d17;border-color:#2d3026;color:#f2f3ec}
+          [data-theme="dark"] #tool-upscale-view .upscale-model-card:hover{border-color:#8aa82b}
+          [data-theme="dark"] #tool-upscale-view .upscale-model-card.active{border-color:#d7f36a;background:rgba(215,243,106,0.12);color:#f2f3ec}
+          [data-theme="dark"] #tool-upscale-view .upscale-model-size{background:rgba(255,255,255,0.09);color:#c7cac0}
+          [data-theme="dark"] #tool-upscale-view .upscale-model-size.cached{background:rgba(215,243,106,0.18);color:#d7f36a}
+          [data-theme="dark"] #tool-upscale-view #web-upscale-progress-wrap{background:#1b1d17;border-color:#2d3026;color:#f2f3ec}
+          [data-theme="dark"] #tool-upscale-view #web-upscale-progress-pct{color:#d7f36a}
+          #tool-upscale-view{transition:max-width 0.52s cubic-bezier(0.25,0.8,0.25,1)}
+          #tool-upscale-view.has-batch-items{max-width:1520px}
+          #tool-upscale-view .workspace-layout{display:flex;align-items:stretch;gap:0}
+          #tool-upscale-view .stage-container{flex:1 1 0%;min-width:0;display:flex;flex-direction:column;transition:flex-basis 0.52s cubic-bezier(0.25,0.8,0.25,1)}
+          #tool-upscale-view .stage-viewport{flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center;min-height:540px;overflow:hidden;border-radius:var(--radius-lg,16px)}
+          #tool-upscale-view .settings-panel{flex:0 0 340px;width:340px;margin-left:24px;transition:margin-left 0.52s cubic-bezier(0.25,0.8,0.25,1)}
+          #tool-upscale-view.has-batch-items .settings-panel{margin-left:20px}
+          #tool-upscale-view .batch-middle-queue-panel{flex:0 0 0px;width:0;max-width:0;min-width:0;margin:0;padding:0;border-width:0;opacity:0;overflow:hidden;pointer-events:none;display:flex;flex-direction:column;transform:translateY(18px) scale(0.97);transition:flex-basis 0.52s cubic-bezier(0.25,0.8,0.25,1),width 0.52s cubic-bezier(0.25,0.8,0.25,1),max-width 0.52s cubic-bezier(0.25,0.8,0.25,1),margin-left 0.52s cubic-bezier(0.25,0.8,0.25,1),padding 0.52s cubic-bezier(0.25,0.8,0.25,1),border-width 0.52s cubic-bezier(0.25,0.8,0.25,1),opacity 0.52s cubic-bezier(0.25,0.8,0.25,1),transform 0.52s cubic-bezier(0.25,0.8,0.25,1)}
+          #tool-upscale-view.has-batch-items .batch-middle-queue-panel{flex:0 0 286px;width:286px;max-width:286px;margin-left:20px;margin-top:0;padding:12px 12px 14px;border-width:1px;opacity:1;pointer-events:auto;transform:translateY(0) scale(1);align-self:stretch}
+          @media(max-width:1100px){#tool-upscale-view .workspace-layout{flex-direction:column}#tool-upscale-view .settings-panel{width:100%;flex:none;margin-left:0;margin-top:16px}#tool-upscale-view.has-batch-items .batch-middle-queue-panel{width:100%;max-width:100%;flex:none;margin-left:0;margin-top:16px}}
+          #tool-upscale-view #upscale-slider-panel .batch-dock-header{width:100%;flex:none;display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;margin-bottom:6px;border-bottom:1px solid var(--line,#e4e5dc)}
+          #tool-upscale-view #upscale-slider-panel .batch-carousel-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;min-width:0;flex:1 1 0px;min-height:0;max-height:none!important;overflow-y:auto;padding:4px 2px 10px;align-content:start}
+          #tool-upscale-view #web-upscale-floating-nav{white-space:nowrap;flex-wrap:nowrap;gap:6px;max-width:90%}
+          #tool-upscale-view #web-upscale-file-name{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle}
+          #tool-upscale-view #upscale-slider-panel .batch-thumb-card{width:100%;min-width:0;animation:batchCardEnter 0.28s cubic-bezier(0.16,1,0.3,1) backwards}
+          #tool-upscale-view .batch-stage-glass-hud,#tool-upscale-view .batch-floating-nav-bar{display:none}
+          #tool-upscale-view.has-image .batch-stage-glass-hud,#tool-upscale-view.has-image .batch-floating-nav-bar{display:flex}
+          #tool-upscale-view .batch-thumb-remove{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(15,16,12,0.75);color:#fff;font-size:11px;line-height:1;cursor:pointer;display:grid;place-items:center;z-index:3}
+          #tool-upscale-view .batch-thumb-status{position:absolute;bottom:4px;right:4px;padding:2px 6px;border-radius:999px;font-size:9px;font-weight:700;background:rgba(15,16,12,0.8);color:#d7f36a;z-index:3}
+          #tool-upscale-view #web-upscale-engine-pill{color:#354a05!important;font-weight:700}
+          [data-theme="dark"] #tool-upscale-view #web-upscale-engine-pill{color:#d7f36a!important}
+          #tool-upscale-view #web-upscale-pan-wrap{display:none;position:absolute;inset:0;padding:58px 20px 62px;box-sizing:border-box;align-items:center;justify-content:center;transform-origin:center center;will-change:transform}
+          #tool-upscale-view.has-image #web-upscale-pan-wrap{display:flex}
+          #tool-upscale-view #web-upscale-compare-stage{position:relative;display:none;max-width:100%;max-height:100%;border-radius:12px;overflow:hidden;user-select:none;touch-action:none;background:#111;box-shadow:0 12px 32px rgba(0,0,0,0.18);opacity:0;transform:translateY(8px) scale(0.97);transition:opacity 0.35s cubic-bezier(0.16,1,0.3,1),transform 0.35s cubic-bezier(0.16,1,0.3,1)}
+          #tool-upscale-view #web-upscale-compare-stage.is-visible{opacity:1;transform:translateY(0) scale(1)}
+          #tool-upscale-view #web-upscale-before-img{display:block;max-width:100%;max-height:calc(100vh - 340px);width:auto;height:auto;object-fit:contain;pointer-events:none}
+          @media(min-height:860px){#tool-upscale-view #web-upscale-before-img{max-height:620px}}
+        </style>
+        <div class="page-title">
+          <div>
+            <div class="eyebrow">Tool 11 · Edit Suite (Localhost Beta)</div>
+            <h1>AI Image Upscaler</h1>
+            <p>Enhance resolution 2×, 3×, or 4× 100% in your browser using ONNX Runtime WebGPU.</p>
+          </div>
+          <button class="back-btn" onclick="showView('edit')">← Back to Edit Tools</button>
+        </div>
+
+        <div class="workspace-layout">
+          <div class="stage-container">
+            <div class="stage-viewport" id="web-upscale-viewport">
+              <!-- Floating Top HUD Glass Bar (Matches Batch Image Processor) -->
+              <div class="batch-stage-glass-hud" id="web-upscale-glass-hud">
+                <div class="batch-hud-left">
+                  <div class="batch-glass-pill" id="web-upscale-viewing-tag">400 × 300 px</div>
+                </div>
+                <div class="batch-hud-right">
+                  <button type="button" class="batch-glass-btn" id="web-upscale-zoom-reset-btn" style="display:none;" onclick="resetWebUpscaleView()" title="Reset Zoom &amp; Pan">100% ↺</button>
+                  <button type="button" class="batch-glass-btn" id="web-upscale-hud-save-btn" style="display:none;" onclick="downloadWebUpscaled()" title="Download Upscaled Photo">↓ Save</button>
+                  <button type="button" class="batch-glass-btn batch-glass-btn-danger" id="web-upscale-exit-batch-btn" onclick="exitWebUpscaleBatch()" title="Close &amp; Clear Images">✕</button>
+                </div>
+              </div>
+
+              <!-- Floating Bottom Quick Nav / File Glass Pill -->
+              <div class="batch-floating-nav-bar" id="web-upscale-floating-nav">
+                <button type="button" class="batch-nav-glass-btn" id="web-upscale-prev-btn" style="display:none;" onclick="navigateWebUpscaleBatch(-1)">‹ Prev</button>
+                <span class="batch-nav-glass-counter" id="web-upscale-file-name">image.png</span>
+                <button type="button" class="batch-nav-glass-btn" id="web-upscale-next-btn" style="display:none;" onclick="navigateWebUpscaleBatch(1)">Next ›</button>
+                <label class="batch-nav-glass-btn" id="web-upscale-replace-pill" style="cursor:pointer;margin-left:2px;">
+                  <span>Replace</span>
+                  <input id="web-upscale-file-input" type="file" accept="image/*" multiple hidden onchange="handleWebUpscaleFile(this)">
+                </label>
+              </div>
+
+              <div class="batch-empty-dropzone" id="web-upscale-empty-state" onclick="document.getElementById('web-upscale-file-input').click()" ondragover="event.preventDefault();this.style.borderColor='#88ad1e'" ondragleave="this.style.borderColor=''" ondrop="handleWebUpscaleDrop(event)">
+                <div class="batch-dropzone-icon">✦</div>
+                <h3 style="margin:0 0 6px 0;font-size:19px;font-weight:700;color:var(--ink);">Drop photo(s) here to upscale</h3>
+                <p style="margin:0 0 22px 0;font-size:13.5px;color:var(--muted);max-width:460px;">
+                  JPG, PNG, WEBP, or AVIF — single photo or batch queue. 100% private, client-side WebGPU AI upscaling.
+                </p>
+                <div class="batch-dropzone-actions" onclick="event.stopPropagation()">
+                  <button type="button" class="btn-primary" style="width:auto;min-width:220px;padding:12px 24px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;" onclick="document.getElementById('web-upscale-file-input').click()">
+                    <span>📁 Select Photo(s)</span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="web-upscale-pan-wrap">
+                <div id="web-upscale-compare-stage">
+                  <img id="web-upscale-before-img" alt="Original">
+                  <div id="web-upscale-after-wrap" style="position:absolute;inset:0;overflow:hidden;clip-path:inset(0 0 0 50%);display:none;pointer-events:none;">
+                    <img id="web-upscale-after-img" alt="Upscaled" style="display:block;width:100%;height:100%;object-fit:contain;">
+                  </div>
+                  <div id="web-upscale-divider" style="position:absolute;top:0;bottom:0;left:50%;width:2px;background:#d7f36a;box-shadow:0 0 10px rgba(0,0,0,0.6);display:none;pointer-events:auto;cursor:ew-resize;z-index:8;">
+                    <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;background:#d7f36a;color:#15170d;font-weight:800;font-size:13px;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,0.4);">↔</div>
+                  </div>
+                  <span style="position:absolute;top:10px;left:10px;padding:4px 10px;border-radius:999px;background:rgba(15,16,12,0.8);color:#fff;font-size:11px;font-weight:700;pointer-events:none;">ORIGINAL</span>
+                  <span id="web-upscale-tag-after" style="position:absolute;top:10px;right:10px;padding:4px 10px;border-radius:999px;background:rgba(15,16,12,0.85);border:1px solid rgba(215,243,106,0.5);color:#d7f36a;font-size:11px;font-weight:700;display:none;pointer-events:none;">UPSCALED</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Middle Column: Batch Photo Queue Grid (Animates smoothly when 2+ images selected) -->
+          <div class="batch-dock-panel batch-middle-queue-panel expanded" id="upscale-slider-panel">
+            <div class="batch-dock-header">
+              <div class="batch-dock-info">
+                <span class="batch-dock-badge" id="upscale-batch-count-pill">0 Photos</span>
+                <span class="batch-dock-summary" id="upscale-batch-meta-summary">0 MB</span>
+              </div>
+              <div class="batch-dock-actions">
+                <label class="batch-dock-btn batch-dock-btn-accent" style="cursor:pointer;" title="Add more images to batch">
+                  <span>+ Add</span>
+                  <input type="file" accept="image/*" multiple hidden onchange="appendWebUpscaleFiles(this)">
+                </label>
+              </div>
+            </div>
+            <div class="batch-carousel-strip" id="upscale-batch-carousel-strip"></div>
+          </div>
+
+          <aside class="settings-panel">
+            <h3>Upscale Factor</h3>
+            <p class="sub">Choose target resolution multiplier.</p>
+            <div class="segmented-control" style="margin-bottom:12px;">
+              <button class="segment-btn web-upscale-scale-btn" onclick="setWebUpscaleScale(2, this)">2× Sharp</button>
+              <button class="segment-btn web-upscale-scale-btn" onclick="setWebUpscaleScale(3, this)">3× Balanced</button>
+              <button class="segment-btn web-upscale-scale-btn active" onclick="setWebUpscaleScale(4, this)">4× Ultra</button>
+            </div>
+            <div class="summary-stat-box" style="margin-bottom:16px;">
+              <div class="stat-detail-line">
+                <span>Estimated Output:</span>
+                <strong id="web-upscale-est-dims">—</strong>
+              </div>
+              <div class="stat-detail-line" id="web-upscale-batch-row" style="display:none;margin-top:4px;">
+                <span>Batch Queue:</span>
+                <strong id="web-upscale-batch-count">0 images</strong>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:baseline;">
+              <h3 style="margin:0;">AI Model</h3>
+              <button type="button" onclick="clearWebUpscaleCache()" style="border:0;background:none;color:var(--muted,#777);font-size:11px;cursor:pointer;text-decoration:underline;">Clear cache</button>
+            </div>
+            <p class="sub">Choose enhancement style.</p>
+            <div class="upscale-model-list">
+              <div role="button" tabindex="0" class="upscale-model-card active web-upscale-model-btn" onclick="setWebUpscaleModel('realesrgan-fast', this)">
+                <div>
+                  <strong>RealESRGAN Fast</strong>
+                  <small>Quick general boost</small>
+                </div>
+                <div class="upscale-model-right">
+                  <span class="upscale-model-size" id="web-model-cache-realesrgan-fast">~4.9 MB</span>
+                  <span class="upscale-info-btn" data-model="realesrgan-fast" onmouseenter="showWebModelInfo(this)" onmouseleave="hideWebModelInfo()">i</span>
+                </div>
+              </div>
+              <div role="button" tabindex="0" class="upscale-model-card web-upscale-model-btn" onclick="setWebUpscaleModel('realesrgan-x4plus', this)">
+                <div>
+                  <strong>RealESRGAN Photo Pro</strong>
+                  <small>Max photo detail</small>
+                </div>
+                <div class="upscale-model-right">
+                  <span class="upscale-model-size" id="web-model-cache-realesrgan-x4plus">~67 MB</span>
+                  <span class="upscale-info-btn" data-model="realesrgan-x4plus" onmouseenter="showWebModelInfo(this)" onmouseleave="hideWebModelInfo()">i</span>
+                </div>
+              </div>
+              <div role="button" tabindex="0" class="upscale-model-card web-upscale-model-btn" onclick="setWebUpscaleModel('realesr-anime', this)">
+                <div>
+                  <strong>RealESR-Anime v3</strong>
+                  <small>2D art &amp; logos</small>
+                </div>
+                <div class="upscale-model-right">
+                  <span class="upscale-model-size" id="web-model-cache-realesr-anime">~2.5 MB</span>
+                  <span class="upscale-info-btn" data-model="realesr-anime" onmouseenter="showWebModelInfo(this)" onmouseleave="hideWebModelInfo()">i</span>
+                </div>
+              </div>
+            </div>
+            <div id="web-upscale-info-popover" aria-hidden="true"></div>
+
+            <h3>Processing Mode</h3>
+            <div class="segmented-control" style="margin-bottom:14px;">
+              <button class="segment-btn web-upscale-backend-btn active" onclick="setWebUpscaleBackend(true, this)">⚡ Fast GPU</button>
+              <button class="segment-btn web-upscale-backend-btn" onclick="setWebUpscaleBackend(false, this)">⚙ Safe CPU</button>
+            </div>
+
+            <h3>Output Format</h3>
+            <div class="segmented-control" style="margin-bottom:10px;">
+              <button class="segment-btn web-upscale-mime-btn active" onclick="setWebUpscaleMime('image/png', this)">PNG</button>
+              <button class="segment-btn web-upscale-mime-btn" onclick="setWebUpscaleMime('image/jpeg', this)">JPEG</button>
+              <button class="segment-btn web-upscale-mime-btn" onclick="setWebUpscaleMime('image/webp', this)">WebP</button>
+            </div>
+
+            <div id="web-upscale-quality-wrap" style="display:none;margin-bottom:14px;">
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                <span class="field-label" style="margin:0;">Compression Quality</span>
+                <strong id="web-upscale-quality-val">95%</strong>
+              </div>
+              <input type="range" min="60" max="100" value="95" style="width:100%;accent-color:#88ad1e;" oninput="setWebUpscaleQuality(this.value)">
+            </div>
+
+            <div id="web-upscale-progress-wrap" style="display:none;margin-bottom:14px;padding:10px 12px;border-radius:10px;">
+              <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:6px;">
+                <span id="web-upscale-progress-text">Starting...</span>
+                <span id="web-upscale-progress-pct">0%</span>
+              </div>
+              <div style="width:100%;height:6px;border-radius:999px;background:rgba(0,0,0,0.14);overflow:hidden;">
+                <div id="web-upscale-progress-bar" style="width:0%;height:100%;background:#98bf27;transition:width 0.15s ease;"></div>
+              </div>
+              <div id="web-upscale-timers-row" style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;margin-top:7px;opacity:0.85;font-variant-numeric:tabular-nums;">
+                <span>Image: <strong id="web-upscale-timer-image">0.0s</strong></span>
+                <span>Total: <strong id="web-upscale-timer-total">0.0s</strong></span>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <button id="web-upscale-run-btn" class="btn-primary" onclick="runWebUpscale()">✦ Upscale Image</button>
+            <button id="web-upscale-cancel-btn" class="btn-secondary" style="display:none;margin-top:8px;width:100%;" onclick="cancelWebUpscale()">Cancel Upscaling</button>
+            <button id="web-upscale-download-btn" class="btn-primary" style="display:none;margin-top:8px;" onclick="downloadWebUpscaled()">↓ Download Upscaled File</button>
+            <button id="web-upscale-apply-btn" class="btn-secondary" style="display:none;margin-top:8px;width:100%;" onclick="applyWebUpscaledToStudio()">✓ Apply &amp; Keep in Studio</button>
+          </aside>
+        </div>
+      </section>
+
       <!-- ============================================================== -->
       <section class="view" id="tool-compress-view">
         <div class="page-title">
@@ -6475,6 +6740,8 @@
   <script src="js/pixkit-remote.js"></script>
   <script src="js/engine.js?v=2.6"></script>
   <script src="js/app.js?v=8.40"></script>
+  <script src="js/upscaler-onnx.js"></script>
+  <script src="js/upscaler-ui.js"></script>
   <script src="js/support.js?v=8.19"></script>
   <script src="js/leaderboard.js"></script>
 </body>

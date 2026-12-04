@@ -381,6 +381,9 @@
         'batch': { cat: 'editTools', key: 'batchEdit', name: 'Batch Image Processor' },
         'batch-edit': { cat: 'editTools', key: 'batchEdit', name: 'Batch Image Processor' },
         'batchedit': { cat: 'editTools', key: 'batchEdit', name: 'Batch Image Processor' },
+        'upscale': { cat: 'editTools', key: 'upscale', name: 'AI Image Upscaler' },
+        'ai-upscale': { cat: 'editTools', key: 'upscale', name: 'AI Image Upscaler' },
+        'upscaler': { cat: 'editTools', key: 'upscale', name: 'AI Image Upscaler' },
         'draw': { cat: 'editTools', key: 'drawShapes', name: 'Draw & Shapes' },
         'drawshapes': { cat: 'editTools', key: 'drawShapes', name: 'Draw & Shapes' },
         'draw-shapes': { cat: 'editTools', key: 'drawShapes', name: 'Draw & Shapes' },
@@ -898,6 +901,423 @@
             card._pixkitDisabledHandler = null;
           }
         }
+      });
+      this.applySubFlags();
+    },
+
+    applySubFlags: function () {
+      const flags = this.state && this.state.featureFlags;
+      const platFlags = flags ? (flags[this.platform] || flags.web || {}) : {};
+      const subFlags = platFlags.subFlags || {};
+      const selectorMaps = {
+        resize: {
+          dimensionsInput: '#tool-resize-view #resize-w, #tool-resize-view #resize-h',
+          aspectLock: '#tool-resize-view #aspect-btn',
+          presetOriginal: '#tool-resize-view .preset-card:nth-child(1)',
+          presetSquare: '#tool-resize-view .preset-card:nth-child(2)',
+          presetStory: '#tool-resize-view .preset-card:nth-child(3)',
+          presetSocial: '#tool-resize-view .preset-card:nth-child(4)',
+          downloadBtn: '#tool-resize-view .btn-primary',
+          applyBtn: '#tool-resize-view .btn-secondary',
+          fullscreenBtn: '#tool-resize-view [onclick*="openFullscreenPreview"]',
+          undoBtn: '#tool-resize-view [onclick*="undoEdit"]',
+          resetBtn: '#tool-resize-view [onclick*="resetEdit"]',
+          replaceBtn: '#tool-resize-view .replace-dropdown-wrap'
+        },
+        crop: {
+          cropBoxOverlay: '#tool-crop-view #crop-box, #tool-crop-view .crop-canvas-wrapper, #tool-crop-view #canvas-crop',
+          presetFreeform: '#tool-crop-view .preset-card:nth-child(1), #tool-crop-view #crop-box, #tool-crop-view .crop-canvas-wrapper',
+          presetSquare: '#tool-crop-view .preset-card:nth-child(2)',
+          presetPortrait: '#tool-crop-view .preset-card:nth-child(3)',
+          presetLandscape: '#tool-crop-view .preset-card:nth-child(4)',
+          presetClassic: '#tool-crop-view .preset-card:nth-child(5)',
+          presetStory: '#tool-crop-view .preset-card:nth-child(6)',
+          downloadBtn: '#tool-crop-view .btn-primary',
+          applyBtn: '#tool-crop-view .btn-secondary',
+          fullscreenBtn: '#tool-crop-view [onclick*="openFullscreenPreview"]',
+          undoBtn: '#tool-crop-view [onclick*="undoEdit"]',
+          resetBtn: '#tool-crop-view [onclick*="resetEdit"]',
+          replaceBtn: '#tool-crop-view .replace-dropdown-wrap'
+        },
+        rotateFlip: {
+          rotateLeft: '#tool-rotate-view [onclick*="stepRotate(-90)"]',
+          rotateRight: '#tool-rotate-view [onclick*="stepRotate(90)"]',
+          flipHoriz: '#tool-rotate-view [onclick*="flipAxis(\'h\')"]',
+          flipVert: '#tool-rotate-view [onclick*="flipAxis(\'v\')"]',
+          downloadBtn: '#tool-rotate-view .btn-primary',
+          applyBtn: '#tool-rotate-view [onclick*="applyRotateAction(false)"]',
+          fullscreenBtn: '#tool-rotate-view [onclick*="openFullscreenPreview"]',
+          undoBtn: '#tool-rotate-view [onclick*="undoEdit"]',
+          resetBtn: '#tool-rotate-view [onclick*="resetEdit"]',
+          replaceBtn: '#tool-rotate-view .replace-dropdown-wrap'
+        },
+        compress: {
+          modeTarget: '#tool-compress-view #compress-tab-target',
+          modePixels: '#tool-compress-view #compress-tab-pixels',
+          modeManual: '#tool-compress-view #compress-tab-manual',
+          targetSizeInput: '#tool-compress-view #compress-mode-target-panel',
+          formatJpeg: '#tool-compress-view input[name="compress-format"][value="image/jpeg"]',
+          formatWebp: '#tool-compress-view input[name="compress-format"][value="image/webp"]',
+          downloadBtn: '#tool-compress-view .btn-primary',
+          applyBtn: '#tool-compress-view [onclick*="applyCompressedToStudio"]',
+          fullscreenBtn: '#tool-compress-view [onclick*="openFullscreenPreview"]',
+          compareBtn: '#tool-compress-view #btn-compress-compare',
+          replaceBtn: '#tool-compress-view .replace-dropdown-wrap'
+        },
+        adjust: {
+          brightnessSlider: '#tool-adjust-view #adj-bright',
+          contrastSlider: '#tool-adjust-view #adj-contrast',
+          saturationSlider: '#tool-adjust-view #adj-sat',
+          warmthSlider: '#tool-adjust-view #adj-warmth',
+          downloadBtn: '#tool-adjust-view .btn-primary',
+          applyBtn: '#tool-adjust-view .btn-secondary',
+          fullscreenBtn: '#tool-adjust-view [onclick*="openFullscreenPreview"]',
+          undoBtn: '#tool-adjust-view [onclick*="undoEdit"]',
+          resetBtn: '#tool-adjust-view [onclick*="resetEdit"]',
+          replaceBtn: '#tool-adjust-view .replace-dropdown-wrap'
+        },
+        filters: {
+          filterNatural: '#tool-filters-view .preset-card:nth-child(1)',
+          filterBW: '#tool-filters-view .preset-card:nth-child(2)',
+          filterVintage: '#tool-filters-view .preset-card:nth-child(3)',
+          filterWarm: '#tool-filters-view .preset-card:nth-child(4)',
+          filterCool: '#tool-filters-view .preset-card:nth-child(5)',
+          filterCrisp: '#tool-filters-view .preset-card:nth-child(6)',
+          downloadBtn: '#tool-filters-view .btn-primary',
+          applyBtn: '#tool-filters-view .btn-secondary',
+          fullscreenBtn: '#tool-filters-view [onclick*="openFullscreenPreview"]',
+          undoBtn: '#tool-filters-view [onclick*="undoEdit"]',
+          resetBtn: '#tool-filters-view [onclick*="resetEdit"]',
+          replaceBtn: '#tool-filters-view .replace-dropdown-wrap'
+        },
+        addText: {
+          canvasTextDrag: '#tool-text-view #canvas-text',
+          textContentInput: '#tool-text-view #txt-content',
+          alignCenter: '#tool-text-view [onclick*="\'center\'"]',
+          alignBottomRight: '#tool-text-view [onclick*="\'bottom-right\'"]',
+          alignTopLeft: '#tool-text-view [onclick*="\'top-left\'"]',
+          alignTopRight: '#tool-text-view [onclick*="\'top-right\'"]',
+          fontSizeSlider: '#tool-text-view #txt-size',
+          textColorPicker: '#tool-text-view #txt-color, #tool-text-view #txt-color-custom',
+          downloadBtn: '#tool-text-view .btn-primary',
+          applyBtn: '#tool-text-view .btn-secondary',
+          fullscreenBtn: '#tool-text-view [onclick*="openFullscreenPreview"]',
+          undoBtn: '#tool-text-view [onclick*="undoEdit"]',
+          resetBtn: '#tool-text-view [onclick*="resetEdit"]',
+          replaceBtn: '#tool-text-view .replace-dropdown-wrap'
+        },
+        drawShapes: {
+          canvasDraw: '#tool-draw-view #canvas-draw',
+          clearAllBtn: '#tool-draw-view [onclick*="clearDrawings"]',
+          modePen: '#tool-draw-view #tool-pen',
+          modeMove: '#tool-draw-view #tool-move',
+          shapeRect: '#tool-draw-view #tool-rect',
+          shapeCircle: '#tool-draw-view #tool-circle',
+          shapeArrow: '#tool-draw-view #tool-arrow-btn',
+          strokeWidthSlider: '#tool-draw-view #draw-stroke',
+          shapeColorPicker: '#tool-draw-view #draw-color, #tool-draw-view #draw-color-custom',
+          downloadBtn: '#tool-draw-view .btn-primary',
+          applyBtn: '#tool-draw-view [onclick*="commitDrawAction(false)"]',
+          fullscreenBtn: '#tool-draw-view [onclick*="openFullscreenPreview"]',
+          undoBtn: '#tool-draw-view [onclick*="undoEdit"]',
+          resetBtn: '#tool-draw-view [onclick*="resetEdit"]',
+          replaceBtn: '#tool-draw-view .replace-dropdown-wrap'
+        },
+        blur: {
+          canvasBlurDrag: '#tool-blur-view #canvas-blur-overlay, #tool-blur-view #canvas-blur',
+          modeRadial: '#tool-blur-view #blur-mode-radial',
+          modeTiltShift: '#tool-blur-view #blur-mode-tilt',
+          modeBrush: '#tool-blur-view #blur-mode-brush',
+          modeFull: '#tool-blur-view #blur-mode-full',
+          typeGaussian: '#tool-blur-view #blur-type-gaussian',
+          typePixelate: '#tool-blur-view #blur-type-pixelate',
+          typeMotion: '#tool-blur-view #blur-type-motion',
+          typeZoom: '#tool-blur-view #blur-type-zoom',
+          typeFrosted: '#tool-blur-view #blur-type-frosted',
+          blurRadiusSlider: '#tool-blur-view #blur-radius',
+          focusAreaSlider: '#tool-blur-view #blur-focus-size',
+          guidesToggle: '#tool-blur-view #blur-show-guides',
+          downloadBtn: '#tool-blur-view .btn-primary',
+          applyBtn: '#tool-blur-view [onclick*="commitBlurAction(false)"]',
+          fullscreenBtn: '#tool-blur-view [onclick*="openFullscreenPreview"]',
+          undoBtn: '#tool-blur-view [onclick*="undoEdit"]',
+          resetBtn: '#tool-blur-view [onclick*="resetEdit"]',
+          replaceBtn: '#tool-blur-view .replace-dropdown-wrap'
+        },
+        batchEdit: {
+          compareBtn: '#tool-batch-edit-view [onclick*="toggleBatchCompare"]',
+          fullscreenBtn: '#tool-batch-edit-view [onclick*="openFullscreenPreview"]',
+          saveSingleBtn: '#tool-batch-edit-view [onclick*="downloadCurrentBatchImage"]',
+          clearQueueBtn: '#tool-batch-edit-view [onclick*="clearBatchQueue"]',
+          addPhotosBtn: '#tool-batch-edit-view [onclick*="triggerBatchUpload"]',
+          loadSampleBtn: '#tool-batch-edit-view [onclick*="loadSampleBatchImages"]',
+          scopeAll: '#tool-batch-edit-view #batch-scope-all-btn',
+          scopeSingle: '#tool-batch-edit-view #batch-scope-single-btn',
+          configCompress: '#tool-batch-edit-view [onclick*="openBatchToolDetail(\'compress\')"], #tool-batch-edit-view #batch-toggle-compress',
+          configResize: '#tool-batch-edit-view [onclick*="openBatchToolDetail(\'resize\')"], #tool-batch-edit-view #batch-toggle-resize',
+          configCrop: '#tool-batch-edit-view [onclick*="openBatchToolDetail(\'crop\')"], #tool-batch-edit-view #batch-toggle-crop',
+          configRotate: '#tool-batch-edit-view [onclick*="openBatchToolDetail(\'rotate\')"], #tool-batch-edit-view #batch-toggle-rotate',
+          configAdjust: '#tool-batch-edit-view [onclick*="openBatchToolDetail(\'adjust\')"], #tool-batch-edit-view #batch-toggle-adjust',
+          configFilters: '#tool-batch-edit-view [onclick*="openBatchToolDetail(\'filters\')"], #tool-batch-edit-view #batch-toggle-filters',
+          configBlur: '#tool-batch-edit-view [onclick*="openBatchToolDetail(\'blur\')"], #tool-batch-edit-view #batch-toggle-blur',
+          processAllBtn: '#tool-batch-edit-view #btn-batch-process-all'
+        },
+        upscale: {
+          saveSingleBtn: '#tool-upscale-view #web-upscale-hud-save-btn, #tool-upscale-view #web-upscale-download-btn',
+          clearQueueBtn: '#tool-upscale-view #web-upscale-exit-batch-btn',
+          replaceBtn: '#tool-upscale-view #web-upscale-replace-pill',
+          addPhotosBtn: '#tool-upscale-view #upscale-slider-panel .batch-dock-btn-accent',
+          scale2x: '#tool-upscale-view [onclick*="setWebUpscaleScale(2"]',
+          scale3x: '#tool-upscale-view [onclick*="setWebUpscaleScale(3"]',
+          scale4x: '#tool-upscale-view [onclick*="setWebUpscaleScale(4"]',
+          clearCacheBtn: '#tool-upscale-view [onclick*="clearWebUpscaleCache"]',
+          modelFast: '#tool-upscale-view [onclick*="setWebUpscaleModel(\'realesrgan-fast\'"]',
+          modelPhotoPro: '#tool-upscale-view [onclick*="setWebUpscaleModel(\'realesrgan-x4plus\'"]',
+          modelAnime: '#tool-upscale-view [onclick*="setWebUpscaleModel(\'realesr-anime\'"]',
+          backendGpu: '#tool-upscale-view [onclick*="setWebUpscaleBackend(true"]',
+          backendCpu: '#tool-upscale-view [onclick*="setWebUpscaleBackend(false"]',
+          formatPng: '#tool-upscale-view [onclick*="setWebUpscaleMime(\'image/png\'"]',
+          formatJpeg: '#tool-upscale-view [onclick*="setWebUpscaleMime(\'image/jpeg\'"]',
+          formatWebp: '#tool-upscale-view [onclick*="setWebUpscaleMime(\'image/webp\'"]',
+          upscaleRunBtn: '#tool-upscale-view #web-upscale-run-btn'
+        },
+        formatConverter: {
+          fullscreenBtn: '#tool-convert-format-view [onclick*="openFullscreenPreview"]',
+          replaceBtn: '#tool-convert-format-view .replace-dropdown-wrap',
+          fmtJpeg: '#tool-convert-format-view #fmt-opt-jpeg',
+          fmtPng: '#tool-convert-format-view #fmt-opt-png',
+          fmtWebp: '#tool-convert-format-view #fmt-opt-webp',
+          fmtAvif: '#tool-convert-format-view #fmt-opt-avif',
+          fmtHeic: '#tool-convert-format-view #fmt-opt-heic',
+          fmtSvg: '#tool-convert-format-view #fmt-opt-svg',
+          fmtIco: '#tool-convert-format-view #fmt-opt-ico',
+          fmtBmp: '#tool-convert-format-view #fmt-opt-bmp',
+          qualitySlider: '#tool-convert-format-view #convert-quality-group',
+          bgColorPicker: '#tool-convert-format-view #convert-bg-fill-group',
+          downloadBtn: '#tool-convert-format-view #btn-convert-download',
+          applyBtn: '#tool-convert-format-view [onclick*="commitConvertAction(false)"]'
+        },
+        heicToJpg: {
+          fullscreenBtn: '#tool-convert-heic-view [onclick*="openFullscreenPreview"]',
+          replaceBtn: '#tool-convert-heic-view .replace-dropdown-wrap',
+          fmtJpg: '#tool-convert-heic-view #heic-fmt-jpg',
+          fmtPng: '#tool-convert-heic-view #heic-fmt-png',
+          qualitySlider: '#tool-convert-heic-view #heic-quality-group',
+          downloadBtn: '#tool-convert-heic-view #btn-heic-download',
+          applyBtn: '#tool-convert-heic-view [onclick*="commitHeicAction(false)"]'
+        },
+        svgToPng: {
+          fullscreenBtn: '#tool-convert-svg-view [onclick*="openFullscreenPreview"]',
+          replaceBtn: '#tool-convert-svg-view .replace-dropdown-wrap',
+          demoSvgBtn: '#tool-convert-svg-view [onclick*="loadSampleSvgVector"]',
+          scale1x: '#tool-convert-svg-view #svg-scale-1',
+          scale2x: '#tool-convert-svg-view #svg-scale-2',
+          scale3x: '#tool-convert-svg-view #svg-scale-3',
+          scale4x: '#tool-convert-svg-view #svg-scale-4',
+          customSizeInputs: '#tool-convert-svg-view #svg-custom-w, #tool-convert-svg-view #svg-custom-h, #tool-convert-svg-view #svg-aspect-lock',
+          bgFillOptions: '#tool-convert-svg-view #svg-bg-transparent, #tool-convert-svg-view #svg-bg-white, #tool-convert-svg-view #svg-bg-black, #tool-convert-svg-view #svg-bg-custom',
+          fmtPng: '#tool-convert-svg-view #svg-fmt-png',
+          fmtWebp: '#tool-convert-svg-view #svg-fmt-webp',
+          fmtJpg: '#tool-convert-svg-view #svg-fmt-jpeg',
+          downloadBtn: '#tool-convert-svg-view #btn-svg-download',
+          applyBtn: '#tool-convert-svg-view [onclick*="commitSvgAction(false)"]'
+        },
+        imageToIco: {
+          replaceBtn: '#tool-convert-ico-view .replace-dropdown-wrap',
+          size16: '#tool-convert-ico-view #ico-size-16',
+          size32: '#tool-convert-ico-view #ico-size-32',
+          size48: '#tool-convert-ico-view #ico-size-48',
+          size64: '#tool-convert-ico-view #ico-size-64',
+          size128: '#tool-convert-ico-view #ico-size-128',
+          size256: '#tool-convert-ico-view #ico-size-256',
+          bundlePresets: '#tool-convert-ico-view #ico-bundle-standard, #tool-convert-ico-view #ico-bundle-all, #tool-convert-ico-view #ico-bundle-single',
+          fitMode: '#tool-convert-ico-view #ico-fit-cover, #tool-convert-ico-view #ico-fit-contain, #tool-convert-ico-view #ico-fit-stretch',
+          copyHtmlBtn: '#tool-convert-ico-view [onclick*="copyIcoHtmlCode"]',
+          downloadBtn: '#tool-convert-ico-view #btn-ico-download',
+          applyBtn: '#tool-convert-ico-view [onclick*="commitIcoAction(false)"]'
+        },
+        imageToBase64: {
+          wrapLinesBtn: '#tool-convert-base64-view #btn-base64-wrap',
+          copyTopBtn: '#tool-convert-base64-view .stage-viewport [onclick*="copyBase64Code"]',
+          downloadTxtTopBtn: '#tool-convert-base64-view .stage-viewport [onclick*="downloadBase64Snippet"]',
+          replaceBtn: '#tool-convert-base64-view .replace-dropdown-wrap',
+          typeDataUri: '#tool-convert-base64-view #base64-type-data-uri',
+          typeHtmlImg: '#tool-convert-base64-view #base64-type-html-img',
+          typeCssBg: '#tool-convert-base64-view #base64-type-css-bg',
+          typeRaw: '#tool-convert-base64-view #base64-type-raw',
+          typeMarkdown: '#tool-convert-base64-view #base64-type-markdown',
+          typeJson: '#tool-convert-base64-view #base64-type-json',
+          mimeTypes: '#tool-convert-base64-view #base64-mime-png, #tool-convert-base64-view #base64-mime-jpeg, #tool-convert-base64-view #base64-mime-webp',
+          qualitySlider: '#tool-convert-base64-view #base64-quality-slider',
+          resolutionScale: '#tool-convert-base64-view #base64-dim-orig, #tool-convert-base64-view #base64-dim-800, #tool-convert-base64-view #base64-dim-400, #tool-convert-base64-view #base64-dim-200',
+          copyBtn: '#tool-convert-base64-view #btn-base64-copy-main',
+          downloadTxtBtn: '#tool-convert-base64-view aside [onclick*="downloadBase64Snippet"]'
+        },
+        imageToPdf: {
+          replaceBtn: '#tool-convert-pdf-view .replace-dropdown-wrap',
+          pageSize: '#tool-convert-pdf-view #pdf-size-a4, #tool-convert-pdf-view #pdf-size-letter, #tool-convert-pdf-view #pdf-size-legal, #tool-convert-pdf-view #pdf-size-auto',
+          pageOrientation: '#tool-convert-pdf-view #pdf-orientation-group',
+          pageMargins: '#tool-convert-pdf-view #pdf-margin-group',
+          imagePlacement: '#tool-convert-pdf-view #pdf-fit-contain, #tool-convert-pdf-view #pdf-fit-cover, #tool-convert-pdf-view #pdf-fit-original',
+          pdfQuality: '#tool-convert-pdf-view #pdf-quality-high, #tool-convert-pdf-view #pdf-quality-medium',
+          downloadBtn: '#tool-convert-pdf-view #btn-pdf-download',
+          previewTabBtn: '#tool-convert-pdf-view [onclick*="previewPdfInNewTab"]'
+        },
+        batchConvert: {
+          compareBtn: '#tool-batch-convert-view [onclick*="toggleBatchConvertCompare"]',
+          fullscreenBtn: '#tool-batch-convert-view [onclick*="openFullscreenPreview"]',
+          saveSingleBtn: '#tool-batch-convert-view [onclick*="downloadCurrentBatchConvertImage"]',
+          clearQueueBtn: '#tool-batch-convert-view [onclick*="clearBatchConvertQueue"]',
+          loadSampleBtn: '#tool-batch-convert-view [onclick*="loadSampleBatchConvertImages"]',
+          addFilesBtn: '#tool-batch-convert-view [onclick*="batch-conv-files-input"]',
+          resetAllBtn: '#tool-batch-convert-view [onclick*="resetAllBatchConvertOperations"]',
+          configFormat: '#tool-batch-convert-view [onclick*="openBatchConvertToolDetail(\'format\')"], #tool-batch-convert-view #batch-conv-toggle-format',
+          configSvg: '#tool-batch-convert-view [onclick*="openBatchConvertToolDetail(\'svg\')"], #tool-batch-convert-view #batch-conv-toggle-svg',
+          configPdf: '#tool-batch-convert-view [onclick*="openBatchConvertToolDetail(\'pdf\')"], #tool-batch-convert-view #batch-conv-toggle-pdf',
+          processAllBtn: '#tool-batch-convert-view #btn-batch-conv-process-all'
+        },
+        mergePdf: {
+          clearAllBtn: '#tool-doc-merge-pdf-view [onclick*="resetPdfMerge"]',
+          samplePdfsBtn: '#tool-doc-merge-pdf-view [onclick*="loadSamplePdfsForMerge"]',
+          addPdfsBtn: '#tool-doc-merge-pdf-view .replace-dropdown-wrap',
+          outputNameInput: '#tool-doc-merge-pdf-view #pdf-merge-output-name',
+          downloadBtn: '#tool-doc-merge-pdf-view #btn-pdf-merge-download',
+          previewTabBtn: '#tool-doc-merge-pdf-view #btn-pdf-merge-preview'
+        },
+        pdfToImages: {
+          replaceBtn: '#tool-doc-pdf-to-images-view .replace-dropdown-wrap',
+          fmtPng: '#tool-doc-pdf-to-images-view #pdf-fmt-png',
+          fmtJpg: '#tool-doc-pdf-to-images-view #pdf-fmt-jpg',
+          fmtWebp: '#tool-doc-pdf-to-images-view #pdf-fmt-webp',
+          scale1x: '#tool-doc-pdf-to-images-view #pdf-scale-1',
+          scale2x: '#tool-doc-pdf-to-images-view #pdf-scale-2',
+          scale3x: '#tool-doc-pdf-to-images-view #pdf-scale-3',
+          qualitySlider: '#tool-doc-pdf-to-images-view #pdf-extract-quality-slider',
+          pageRangeOptions: '#tool-doc-pdf-to-images-view #pdf-range-all, #tool-doc-pdf-to-images-view #pdf-range-selected, #tool-doc-pdf-to-images-view #pdf-range-custom, #tool-doc-pdf-to-images-view #pdf-custom-range-input',
+          downloadZipBtn: '#tool-doc-pdf-to-images-view #btn-pdf-download-zip',
+          downloadSingleBtn: '#tool-doc-pdf-to-images-view #btn-pdf-download-single',
+          openStudioBtn: '#tool-doc-pdf-to-images-view #btn-pdf-open-studio'
+        },
+        splitPdf: {
+          selectHelpers: '#tool-doc-split-pdf-view [onclick*="selectPdfSplitPages"]',
+          clearAllBtn: '#tool-doc-split-pdf-view [onclick*="resetPdfSplit"]',
+          replaceBtn: '#tool-doc-split-pdf-view .replace-dropdown-wrap',
+          splitMethod: '#tool-doc-split-pdf-view #pdf-split-mode',
+          rangesInput: '#tool-doc-split-pdf-view #pdf-split-ranges-input, #tool-doc-split-pdf-view #pdf-split-chunk-size',
+          outputPrefixInput: '#tool-doc-split-pdf-view #pdf-split-output-prefix',
+          downloadBtn: '#tool-doc-split-pdf-view #btn-pdf-split-execute',
+          previewTabBtn: '#tool-doc-split-pdf-view #btn-pdf-split-preview'
+        },
+        compressPdf: {
+          replaceBtn: '#tool-doc-compress-pdf-view .replace-dropdown-wrap',
+          presetExtreme: '#tool-doc-compress-pdf-view #preset-card-extreme',
+          presetBalanced: '#tool-doc-compress-pdf-view #preset-card-balanced',
+          presetHigh: '#tool-doc-compress-pdf-view #preset-card-low',
+          presetCustom: '#tool-doc-compress-pdf-view #preset-card-custom',
+          customControls: '#tool-doc-compress-pdf-view #pdf-compress-custom-controls',
+          outputNameInput: '#tool-doc-compress-pdf-view #pdf-compress-output-name',
+          downloadBtn: '#tool-doc-compress-pdf-view #btn-pdf-compress-execute',
+          previewTabBtn: '#tool-doc-compress-pdf-view #btn-pdf-compress-preview'
+        },
+        rotatePdf: {
+          replaceBtn: '#tool-doc-rotate-pdf-view .replace-dropdown-wrap',
+          rotateLeft90: '#tool-doc-rotate-pdf-view [onclick*="rotateAllPdfPages(-90)"]',
+          rotateRight90: '#tool-doc-rotate-pdf-view [onclick*="rotateAllPdfPages(90)"]',
+          flip180: '#tool-doc-rotate-pdf-view [onclick*="rotateAllPdfPages(180)"]',
+          reset0: '#tool-doc-rotate-pdf-view [onclick*="resetAllPdfPageRotations"]',
+          targetFilter: '#tool-doc-rotate-pdf-view #pdf-rotate-filter',
+          outputNameInput: '#tool-doc-rotate-pdf-view #pdf-rotate-output-name',
+          downloadBtn: '#tool-doc-rotate-pdf-view #btn-pdf-rotate-execute',
+          previewTabBtn: '#tool-doc-rotate-pdf-view #btn-pdf-rotate-preview'
+        },
+        deletePdfPages: {
+          replaceBtn: '#tool-doc-delete-pdf-view .replace-dropdown-wrap',
+          pagesInput: '#tool-doc-delete-pdf-view #pdf-delete-range-input',
+          delFirst: '#tool-doc-delete-pdf-view [onclick*="setPdfDeleteFilter(\'first\')"]',
+          delLast: '#tool-doc-delete-pdf-view [onclick*="setPdfDeleteFilter(\'last\')"]',
+          delOdd: '#tool-doc-delete-pdf-view [onclick*="setPdfDeleteFilter(\'odd\')"]',
+          delEven: '#tool-doc-delete-pdf-view [onclick*="setPdfDeleteFilter(\'even\')"]',
+          outputNameInput: '#tool-doc-delete-pdf-view #pdf-delete-output-name',
+          downloadBtn: '#tool-doc-delete-pdf-view #btn-pdf-delete-execute',
+          previewTabBtn: '#tool-doc-delete-pdf-view #btn-pdf-delete-preview'
+        },
+        batchPdf: {
+          fullscreenBtn: '#tool-batch-pdf-view [onclick*="openFullscreenPreview"]',
+          saveSingleBtn: '#tool-batch-pdf-view [onclick*="downloadActiveBatchPdf"]',
+          clearQueueBtn: '#tool-batch-pdf-view [onclick*="clearBatchPdfQueue"]',
+          loadSampleBtn: '#tool-batch-pdf-view [onclick*="loadSampleBatchPdf"]',
+          addPdfsBtn: '#tool-batch-pdf-view [onclick*="batch-pdf-files-input"]',
+          resetAllBtn: '#tool-batch-pdf-view [onclick*="resetBatchPdfConfigs"]',
+          configCompress: '#tool-batch-pdf-view [onclick*="openBatchPdfToolDetail(\'compress\')"], #tool-batch-pdf-view #batch-pdf-toggle-compress',
+          configToImages: '#tool-batch-pdf-view [onclick*="openBatchPdfToolDetail(\'to-images\')"], #tool-batch-pdf-view #batch-pdf-toggle-to-images',
+          configWatermark: '#tool-batch-pdf-view [onclick*="openBatchPdfToolDetail(\'watermark\')"], #tool-batch-pdf-view #batch-pdf-toggle-watermark',
+          processAllBtn: '#tool-batch-pdf-view #btn-batch-pdf-process'
+        }
+      };
+
+      const blockEvents = ['click', 'mousedown', 'pointerdown', 'touchstart', 'input', 'keydown'];
+      const showSubBlockPopup = () => {
+        if (typeof this.showToolDisabledToast === 'function') {
+          this.showToolDisabledToast('This feature is temporarily unavailable and will be back soon');
+        } else if (window.showToast) {
+          window.showToast('⚠️ This feature is temporarily blocked and will be back soon.');
+        }
+      };
+
+      // First track which elements should be blocked by at least one active subFlag
+      const blockedEls = new Set();
+      Object.keys(selectorMaps).forEach(toolKey => {
+        const toolFlags = subFlags[toolKey] || {};
+        const map = selectorMaps[toolKey];
+        Object.keys(map).forEach(key => {
+          if (toolFlags[key] === false) {
+            document.querySelectorAll(map[key]).forEach(el => blockedEls.add(el));
+          }
+        });
+      });
+
+      // Apply or restore across all mapped elements
+      Object.keys(selectorMaps).forEach(toolKey => {
+        const map = selectorMaps[toolKey];
+        Object.keys(map).forEach(key => {
+          document.querySelectorAll(map[key]).forEach(el => {
+            if (blockedEls.has(el)) {
+              el.style.pointerEvents = 'auto';
+              el.style.opacity = '0.4';
+              el.style.filter = 'grayscale(0.75)';
+              el.style.cursor = 'not-allowed';
+              el.setAttribute('aria-disabled', 'true');
+              if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+                el.readOnly = true;
+              }
+              if (!el._pixkitSubBlockHandler) {
+                el._pixkitSubBlockHandler = function (e) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.stopImmediatePropagation();
+                  if (e.type === 'click' || e.type === 'pointerdown' || e.type === 'touchstart') {
+                    showSubBlockPopup();
+                  }
+                  return false;
+                };
+                blockEvents.forEach(ev => el.addEventListener(ev, el._pixkitSubBlockHandler, true));
+              }
+            } else if (el.getAttribute('aria-disabled') === 'true') {
+              el.style.pointerEvents = '';
+              el.style.opacity = '';
+              el.style.filter = '';
+              el.style.cursor = '';
+              el.removeAttribute('aria-disabled');
+              if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+                el.readOnly = false;
+              }
+              if (el._pixkitSubBlockHandler) {
+                blockEvents.forEach(ev => el.removeEventListener(ev, el._pixkitSubBlockHandler, true));
+                el._pixkitSubBlockHandler = null;
+              }
+            }
+          });
+        });
       });
     },
 
