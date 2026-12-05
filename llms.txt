@@ -1,0 +1,38 @@
+# PixKit
+
+> 100% private, client-side image editor, WebGPU AI image upscaler, format converter, and PDF document toolkit running directly in the browser with zero server uploads and no sign-up.
+
+Website: https://pixkit.site/
+Studio: https://pixkit.site/studio
+Sitemap: https://pixkit.site/sitemap.xml
+
+## Key Highlights
+- **100% Client-Side Privacy**: All image, AI upscaling, conversion, and PDF operations run locally in your browser (Canvas, WebGPU, WASM, PDF-Lib) — files never leave your device.
+- **Free & No Sign-Up**: No watermarks, no file count limits, no accounts required.
+
+## AI & Image Editing Tools
+- [AI Image Upscaler](https://pixkit.site/ai-upscaler): 2×, 3×, and 4× browser super-resolution powered by RealESRGAN & ONNX Runtime WebGPU with single & batch queue.
+- [Batch Image Processor](https://pixkit.site/batch-edit): Bulk resize, crop, rotate, compress, adjust lighting, and apply filters across multiple photos or ZIP archives.
+- [Compress Image](https://pixkit.site/compress-image): Target-KB and quality compression for JPG, PNG, and WebP.
+- [Resize Image](https://pixkit.site/resize-image): Exact pixel, percentage, and social preset resizing.
+- [Crop Image](https://pixkit.site/crop-image): Freeform and aspect-ratio cropping.
+- [Adjust Image](https://pixkit.site/adjust-image): Brightness, contrast, saturation, and warmth controls.
+- [Blur & Focus](https://pixkit.site/blur-image): Bokeh lens, tilt-shift, blur brush, and Gaussian blur.
+
+## Format Conversion Tools
+- [Batch Format Converter](https://pixkit.site/batch-convert): Bulk convert JPG, PNG, WebP, AVIF, HEIC, SVG, and PDFs in one ZIP.
+- [Convert Image](https://pixkit.site/convert-image): Convert between JPG, PNG, WebP, AVIF, HEIC, SVG, ICO, and BMP.
+- [HEIC to JPG](https://pixkit.site/heic-to-jpg): Decode Apple iPhone/iPad HEIC/HEIF photos locally.
+- [SVG to PNG](https://pixkit.site/svg-to-png): High-DPI vector rasterizer up to 4×.
+- [Image to ICO](https://pixkit.site/image-to-ico): Multi-resolution Windows/website favicon.ico generator.
+- [Image to Base64](https://pixkit.site/image-to-base64): Encode images to Data URI, HTML, CSS, Markdown, or JSON snippets.
+
+## PDF Document Tools
+- [Batch PDF Processor](https://pixkit.site/batch-pdf): Bulk compress PDFs, export PDFs to images, or add watermarks.
+- [Images to PDF](https://pixkit.site/images-to-pdf): Bundle images into clean A4/Letter/Legal PDFs.
+- [PDF to Images](https://pixkit.site/pdf-to-jpg): Extract PDF pages as PNG, JPG, or WebP.
+- [Merge PDF](https://pixkit.site/merge-pdf): Combine and reorder multiple PDFs.
+- [Split PDF](https://pixkit.site/split-pdf): Extract selected pages or split ranges.
+- [Compress PDF](https://pixkit.site/compress-pdf): Shrink PDF size locally.
+- [Rotate PDF](https://pixkit.site/rotate-pdf): Lossless 90°/180° PDF page rotation.
+- [Delete PDF Pages](https://pixkit.site/delete-pdf-pages): Remove unwanted pages from any PDF.
