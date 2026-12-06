@@ -13,6 +13,13 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentView = 'home';
   let activeTool = null;
   let hasUserAddedImage = false;
+  let lastExtractedColors = null;
+  let dynamicThemeEnabled = localStorage.getItem('pixkit_dynamic_theme') !== 'false';
+  const DYNAMIC_THEME_VARS = [
+    '--ink', '--paper', '--white', '--surface', '--muted', '--line', '--soft',
+    '--lime', '--stage', '--lime-hover', '--lime-tint', '--soft-hover',
+    '--line-strong', '--accent-olive', '--accent-lime-border', '--topbar-bg'
+  ];
   const DOCK_ENTRANCE_KEY = 'pixkit_dock_entrance_seen';
   let dockEntrancePlayed = false;
 
@@ -296,9 +303,161 @@ document.addEventListener('DOMContentLoaded', () => {
     container.addEventListener('pointerleave', onPointerLeave);
   }
 
+  function extractAmbientColors(canvas) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 16;
+      c.height = 16;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(canvas, 0, 0, 16, 16);
+      const data = ctx.getImageData(0, 0, 16, 16).data;
+      let best1 = null, bestScore1 = -1;
+      let best2 = null, bestScore2 = -1;
+      let sumR = 0, sumG = 0, sumB = 0, count = 0;
+
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 128) continue;
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        sumR += r; sumG += g; sumB += b; count++;
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const lum = (max + min) / 2;
+        if (lum > 242 || lum < 14) continue;
+        const sat = max === min ? 0 : (max - min) / (255 - Math.abs(2 * lum - 255));
+        const score = sat * 2.2 + (1 - Math.abs(lum - 128) / 128) * 0.6;
+        if (score > bestScore1) {
+          if (best1 && (Math.abs(r - best1[0]) + Math.abs(g - best1[1]) + Math.abs(b - best1[2]) > 75)) {
+            best2 = best1;
+            bestScore2 = bestScore1;
+          }
+          best1 = [r, g, b];
+          bestScore1 = score;
+        } else if (score > bestScore2 && best1 && (Math.abs(r - best1[0]) + Math.abs(g - best1[1]) + Math.abs(b - best1[2]) > 75)) {
+          best2 = [r, g, b];
+          bestScore2 = score;
+        }
+      }
+
+      if (!best1) {
+        const avg = count ? [Math.round(sumR / count), Math.round(sumG / count), Math.round(sumB / count)] : [215, 243, 106];
+        return { c1: avg, c2: avg };
+      }
+      return { c1: best1, c2: best2 || best1 };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h = 0, s = 0;
+    const l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch (max) {
+        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+        case g: h = (b - r) / d + 2; break;
+        case b: h = (r - g) / d + 4; break;
+      }
+      h *= 60;
+    }
+    return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
+  }
+
+  let themeTransitionTimer = null;
+  function triggerThemeTransition() {
+    const root = document.documentElement;
+    root.classList.add('is-theme-transitioning');
+    if (themeTransitionTimer) clearTimeout(themeTransitionTimer);
+    themeTransitionTimer = setTimeout(() => {
+      root.classList.remove('is-theme-transitioning');
+      themeTransitionTimer = null;
+    }, 1150);
+  }
+
+  function clearDynamicImageTheme() {
+    const rootStyle = document.documentElement.style;
+    if (rootStyle.getPropertyValue('--lime')) {
+      triggerThemeTransition();
+    }
+    DYNAMIC_THEME_VARS.forEach(v => rootStyle.removeProperty(v));
+  }
+
+  function applyDynamicImageTheme(cols) {
+    if (!dynamicThemeEnabled || !cols || !cols.c1) {
+      clearDynamicImageTheme();
+      return;
+    }
+    triggerThemeTransition();
+    const [h1Raw, s1Raw, l1Raw] = rgbToHsl(cols.c1[0], cols.c1[1], cols.c1[2]);
+    const [h2Raw, s2Raw] = rgbToHsl(cols.c2[0], cols.c2[1], cols.c2[2]);
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const rootStyle = document.documentElement.style;
+
+    // Clamp accent saturation & lightness so #121310 text on --lime always has crisp >6.5:1 contrast
+    const sAcc = Math.min(86, Math.max(54, s1Raw));
+    const lAcc = Math.min(76, Math.max(58, l1Raw));
+    const sSurf1 = Math.min(26, Math.round(s1Raw * 0.38));
+    const sSurf2 = Math.min(24, Math.round(s2Raw * 0.35));
+
+    rootStyle.setProperty('--lime', `hsl(${h1Raw}, ${sAcc}%, ${lAcc}%)`);
+
+    if (isDark) {
+      rootStyle.setProperty('--ink', `hsl(${h1Raw}, ${Math.min(18, sSurf1)}%, 94%)`);
+      rootStyle.setProperty('--paper', `hsl(${h2Raw}, ${sSurf2}%, 8%)`);
+      rootStyle.setProperty('--white', `hsl(${h2Raw}, ${Math.min(24, sSurf2)}%, 12%)`);
+      rootStyle.setProperty('--surface', `hsl(${h2Raw}, ${Math.min(24, sSurf2)}%, 12%)`);
+      rootStyle.setProperty('--muted', `hsl(${h1Raw}, ${Math.min(14, sSurf1)}%, 66%)`);
+      rootStyle.setProperty('--line', `hsl(${h2Raw}, ${Math.min(20, sSurf2)}%, 20%)`);
+      rootStyle.setProperty('--line-strong', `hsl(${h2Raw}, ${Math.min(22, sSurf2)}%, 29%)`);
+      rootStyle.setProperty('--soft', `hsl(${h1Raw}, ${Math.min(28, sSurf1 + 4)}%, 16%)`);
+      rootStyle.setProperty('--soft-hover', `hsl(${h1Raw}, ${Math.min(30, sSurf1 + 6)}%, 20%)`);
+      rootStyle.setProperty('--stage', `hsl(${h2Raw}, ${sSurf2}%, 10%)`);
+      rootStyle.setProperty('--lime-hover', `hsl(${h1Raw}, ${sAcc}%, ${Math.min(82, lAcc + 6)}%)`);
+      rootStyle.setProperty('--lime-tint', `hsl(${h1Raw}, ${Math.min(45, s1Raw)}%, 18%)`);
+      rootStyle.setProperty('--accent-lime-border', `hsl(${h1Raw}, ${Math.min(55, s1Raw)}%, 42%)`);
+      rootStyle.setProperty('--accent-olive', `hsl(${h1Raw}, ${Math.min(65, s1Raw)}%, 62%)`);
+      rootStyle.setProperty('--topbar-bg', `hsla(${h2Raw}, ${sSurf2}%, 8%, 0.92)`);
+    } else {
+      rootStyle.setProperty('--ink', `hsl(${h1Raw}, ${Math.min(20, sSurf1)}%, 12%)`);
+      rootStyle.setProperty('--paper', `hsl(${h2Raw}, ${sSurf2}%, 97%)`);
+      rootStyle.setProperty('--white', `hsl(${h2Raw}, ${Math.min(20, sSurf2)}%, 99%)`);
+      rootStyle.setProperty('--surface', `hsl(${h2Raw}, ${Math.min(20, sSurf2)}%, 99%)`);
+      rootStyle.setProperty('--muted', `hsl(${h1Raw}, ${Math.min(12, sSurf1)}%, 38%)`);
+      rootStyle.setProperty('--line', `hsl(${h2Raw}, ${Math.min(18, sSurf2)}%, 87%)`);
+      rootStyle.setProperty('--line-strong', `hsl(${h2Raw}, ${Math.min(20, sSurf2)}%, 77%)`);
+      rootStyle.setProperty('--soft', `hsl(${h1Raw}, ${Math.min(26, sSurf1 + 4)}%, 93%)`);
+      rootStyle.setProperty('--soft-hover', `hsl(${h1Raw}, ${Math.min(30, sSurf1 + 6)}%, 89%)`);
+      rootStyle.setProperty('--stage', `hsl(${h2Raw}, ${sSurf2}%, 91%)`);
+      rootStyle.setProperty('--lime-hover', `hsl(${h1Raw}, ${sAcc}%, ${Math.max(52, lAcc - 5)}%)`);
+      rootStyle.setProperty('--lime-tint', `hsl(${h1Raw}, ${Math.min(65, s1Raw)}%, 94%)`);
+      rootStyle.setProperty('--accent-lime-border', `hsl(${h1Raw}, ${Math.min(60, s1Raw)}%, 62%)`);
+      rootStyle.setProperty('--accent-olive', `hsl(${h1Raw}, ${Math.min(65, s1Raw)}%, 36%)`);
+      rootStyle.setProperty('--topbar-bg', `hsla(${h2Raw}, ${sSurf2}%, 97%, 0.92)`);
+    }
+  }
+
+  window.setDynamicThemeEnabled = function (enabled) {
+    dynamicThemeEnabled = !!enabled;
+    localStorage.setItem('pixkit_dynamic_theme', dynamicThemeEnabled ? 'true' : 'false');
+    const toggleEl = document.getElementById('settings-dynamic-theme-toggle');
+    if (toggleEl) toggleEl.checked = dynamicThemeEnabled;
+    if (dynamicThemeEnabled && lastExtractedColors && hasUserAddedImage) {
+      applyDynamicImageTheme(lastExtractedColors);
+    } else {
+      clearDynamicImageTheme();
+    }
+    if (typeof showToast === 'function') {
+      showToast(dynamicThemeEnabled ? 'Dynamic Image Theme enabled' : 'Restored default PixKit theme');
+    }
+  };
+
   function updateHeroPreview() {
     const imgEl = document.getElementById('hero-preview-img');
     const artworkEl = document.getElementById('hero-sample-artwork');
+    const ambientEl = document.getElementById('home-ambient-glow');
     if (!imgEl || !artworkEl) return;
 
     if (hasUserAddedImage && engine && engine.activeCanvas && engine.filename !== 'mountain-view.jpg' && !engine.isSampleArtwork) {
@@ -306,15 +465,44 @@ document.addEventListener('DOMContentLoaded', () => {
         imgEl.src = engine.activeCanvas.toDataURL('image/jpeg', 0.92);
         imgEl.style.display = 'block';
         artworkEl.style.display = 'none';
+        const cols = extractAmbientColors(engine.activeCanvas);
+        if (cols) {
+          lastExtractedColors = cols;
+          applyDynamicImageTheme(cols);
+          if (ambientEl) {
+            ambientEl.style.setProperty('--amb-r', cols.c1[0]);
+            ambientEl.style.setProperty('--amb-g', cols.c1[1]);
+            ambientEl.style.setProperty('--amb-b', cols.c1[2]);
+            ambientEl.style.setProperty('--amb-r2', cols.c2[0]);
+            ambientEl.style.setProperty('--amb-g2', cols.c2[1]);
+            ambientEl.style.setProperty('--amb-b2', cols.c2[2]);
+            requestAnimationFrame(() => ambientEl.classList.add('is-active'));
+          }
+        }
       } catch (e) {
         console.warn('Hero preview update warning:', e);
       }
     } else {
       imgEl.style.display = 'none';
       artworkEl.style.display = 'block';
+      lastExtractedColors = null;
+      clearDynamicImageTheme();
+      if (ambientEl) {
+        ambientEl.classList.remove('is-active');
+      }
     }
   }
   window.updateHeroPreview = updateHeroPreview;
+
+  // Subtle Spotify-style ambient boost on hero preview hover & sync settings toggle
+  const heroPreview = document.getElementById('hero-photo-preview');
+  const homeView = document.getElementById('home-view');
+  if (heroPreview && homeView) {
+    heroPreview.addEventListener('mouseenter', () => homeView.classList.add('is-ambient-boost'));
+    heroPreview.addEventListener('mouseleave', () => homeView.classList.remove('is-ambient-boost'));
+  }
+  const dynToggleEl = document.getElementById('settings-dynamic-theme-toggle');
+  if (dynToggleEl) dynToggleEl.checked = dynamicThemeEnabled;
 
   // ==============================================================
   // MAGIC UI ANIMATED THEME TOGGLER (View Transitions Circular Ripple)
@@ -328,6 +516,9 @@ document.addEventListener('DOMContentLoaded', () => {
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#FBFBF8');
     }
     localStorage.setItem('pixkit-theme', theme);
+    if (dynamicThemeEnabled && lastExtractedColors && hasUserAddedImage) {
+      applyDynamicImageTheme(lastExtractedColors);
+    }
   }
 
   window.toggleThemeAnimated = function (event) {

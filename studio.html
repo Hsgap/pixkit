@@ -125,7 +125,7 @@
     })();
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="styles/main.css?v=8.49">
+  <link rel="stylesheet" href="styles/main.css?v=8.54">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#FBFBF8">
 </head>
@@ -245,6 +245,7 @@
 
           <!-- Aceternity UI 3D Card Effect Container -->
           <div class="mock-wrap" id="hero-3d-card-container">
+            <div class="home-ambient-glow" id="home-ambient-glow" aria-hidden="true"></div>
             <div class="mock-card-body" id="hero-3d-card-body">
               <div class="photo-preview" id="hero-photo-preview" onclick="showView('edit')" style="cursor: pointer;" title="Click to edit image in studio">
                 <!-- Uploaded custom image preview (dynamic) -->
@@ -1095,6 +1096,19 @@
                   </div>
                 </div>
               </div>
+
+              <div class="settings-row" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line);">
+                <div class="settings-row-label">
+                  <strong>Dynamic Image Theme</strong>
+                  <div class="settings-help">Adapt Studio accent &amp; surface colors to match your uploaded photo</div>
+                </div>
+                <div class="settings-row-action">
+                  <label class="switch-box" title="Toggle Dynamic Image Theme">
+                    <input type="checkbox" id="settings-dynamic-theme-toggle" checked onchange="setDynamicThemeEnabled(this.checked)">
+                    <span class="slider-round"></span>
+                  </label>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1606,30 +1620,30 @@
       <section class="view" id="tool-upscale-view">
         <style>
           #tool-upscale-view .upscale-model-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
-          #tool-upscale-view .upscale-model-card{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1.5px solid #dfe1d7;background:#f4f5ef;color:#1d1f18;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
-          #tool-upscale-view .upscale-model-card:hover{border-color:#98b82e}
-          #tool-upscale-view .upscale-model-card.active{border-color:#688a0d;background:#edf6cf}
+          #tool-upscale-view .upscale-model-card{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+          #tool-upscale-view .upscale-model-card:hover{border-color:var(--accent-lime-border)}
+          #tool-upscale-view .upscale-model-card.active{border-color:var(--accent-olive);background:var(--lime-tint)}
           #tool-upscale-view .upscale-model-card strong{display:block;font-size:13px;font-weight:700;line-height:1.25;color:inherit}
           #tool-upscale-view .upscale-model-card small{display:block;font-size:11px;opacity:0.72;margin-top:1px;line-height:1.25;color:inherit}
           #tool-upscale-view .upscale-model-right{display:flex;align-items:center;gap:6px;flex-shrink:0}
-          #tool-upscale-view .upscale-model-size{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,0.07);color:#3a3d33;white-space:nowrap}
-          #tool-upscale-view .upscale-model-size.cached{background:#dceaa9;color:#354a05}
-          #tool-upscale-view .upscale-info-btn{width:20px;height:20px;border-radius:50%;border:1px solid rgba(0,0,0,0.18);background:rgba(255,255,255,0.7);color:#4d5244;font-size:11px;font-weight:800;font-family:Georgia,serif;font-style:italic;display:grid;place-items:center;cursor:help;transition:background .15s,border-color .15s,color .15s}
-          #tool-upscale-view .upscale-info-btn:hover{background:#1a1c16;border-color:#1a1c16;color:#d7f36a}
-          [data-theme="dark"] #tool-upscale-view .upscale-info-btn{border-color:rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#c7cac0}
-          [data-theme="dark"] #tool-upscale-view .upscale-info-btn:hover{background:#d7f36a;border-color:#d7f36a;color:#15170d}
-          #web-upscale-info-popover{position:fixed;z-index:9999;width:250px;padding:13px 14px;border-radius:14px;background:#ffffff;border:1px solid #dfe1d7;box-shadow:0 16px 38px rgba(0,0,0,0.14);color:#1d1f18;pointer-events:none;opacity:0;transform:translateY(10px);transition:opacity 0.22s cubic-bezier(0.16,1,0.3,1),transform 0.22s cubic-bezier(0.16,1,0.3,1)}
+          #tool-upscale-view .upscale-model-size{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,0.07);color:var(--muted);white-space:nowrap}
+          #tool-upscale-view .upscale-model-size.cached{background:var(--lime);color:#121310}
+          #tool-upscale-view .upscale-info-btn{width:20px;height:20px;border-radius:50%;border:1px solid var(--line-strong);background:var(--white);color:var(--muted);font-size:11px;font-weight:800;font-family:Georgia,serif;font-style:italic;display:grid;place-items:center;cursor:help;transition:background .15s,border-color .15s,color .15s}
+          #tool-upscale-view .upscale-info-btn:hover{background:var(--ink);border-color:var(--ink);color:var(--lime)}
+          [data-theme="dark"] #tool-upscale-view .upscale-info-btn{border-color:var(--line-strong);background:var(--soft);color:var(--muted)}
+          [data-theme="dark"] #tool-upscale-view .upscale-info-btn:hover{background:var(--lime);border-color:var(--lime);color:#121310}
+          #web-upscale-info-popover{position:fixed;z-index:9999;width:250px;padding:13px 14px;border-radius:14px;background:var(--white);border:1px solid var(--line);box-shadow:0 16px 38px rgba(0,0,0,0.14);color:var(--ink);pointer-events:none;opacity:0;transform:translateY(10px);transition:opacity 0.22s cubic-bezier(0.16,1,0.3,1),transform 0.22s cubic-bezier(0.16,1,0.3,1)}
           #web-upscale-info-popover.visible{opacity:1;transform:translateY(0)}
-          [data-theme="dark"] #web-upscale-info-popover{background:#1c1e18;border-color:#32362a;color:#f2f3ec;box-shadow:0 18px 42px rgba(0,0,0,0.55)}
-          #tool-upscale-view #web-upscale-progress-wrap{background:#f4f5ef;border:1px solid #dfe1d7;color:#1d1f18}
-          #tool-upscale-view #web-upscale-progress-pct{color:#4d6b08}
-          [data-theme="dark"] #tool-upscale-view .upscale-model-card{background:#1b1d17;border-color:#2d3026;color:#f2f3ec}
-          [data-theme="dark"] #tool-upscale-view .upscale-model-card:hover{border-color:#8aa82b}
-          [data-theme="dark"] #tool-upscale-view .upscale-model-card.active{border-color:#d7f36a;background:rgba(215,243,106,0.12);color:#f2f3ec}
-          [data-theme="dark"] #tool-upscale-view .upscale-model-size{background:rgba(255,255,255,0.09);color:#c7cac0}
-          [data-theme="dark"] #tool-upscale-view .upscale-model-size.cached{background:rgba(215,243,106,0.18);color:#d7f36a}
-          [data-theme="dark"] #tool-upscale-view #web-upscale-progress-wrap{background:#1b1d17;border-color:#2d3026;color:#f2f3ec}
-          [data-theme="dark"] #tool-upscale-view #web-upscale-progress-pct{color:#d7f36a}
+          [data-theme="dark"] #web-upscale-info-popover{background:var(--white);border-color:var(--line);color:var(--ink);box-shadow:0 18px 42px rgba(0,0,0,0.55)}
+          #tool-upscale-view #web-upscale-progress-wrap{background:var(--soft);border:1px solid var(--line);color:var(--ink)}
+          #tool-upscale-view #web-upscale-progress-pct{color:var(--accent-olive)}
+          [data-theme="dark"] #tool-upscale-view .upscale-model-card{background:var(--soft);border-color:var(--line);color:var(--ink)}
+          [data-theme="dark"] #tool-upscale-view .upscale-model-card:hover{border-color:var(--accent-lime-border)}
+          [data-theme="dark"] #tool-upscale-view .upscale-model-card.active{border-color:var(--lime);background:var(--lime-tint);color:var(--ink)}
+          [data-theme="dark"] #tool-upscale-view .upscale-model-size{background:rgba(255,255,255,0.09);color:var(--muted)}
+          [data-theme="dark"] #tool-upscale-view .upscale-model-size.cached{background:var(--lime-tint);color:var(--lime)}
+          [data-theme="dark"] #tool-upscale-view #web-upscale-progress-wrap{background:var(--soft);border-color:var(--line);color:var(--ink)}
+          [data-theme="dark"] #tool-upscale-view #web-upscale-progress-pct{color:var(--lime)}
           #tool-upscale-view{transition:max-width 0.52s cubic-bezier(0.25,0.8,0.25,1)}
           #tool-upscale-view.has-batch-items{max-width:1520px}
           #tool-upscale-view .workspace-layout{display:flex;align-items:stretch;gap:0}
@@ -6739,7 +6753,7 @@
   <!-- PixKit Remote Connector to admin.pixkit.site -->
   <script src="js/pixkit-remote.js?v=2.0"></script>
   <script src="js/engine.js?v=2.6"></script>
-  <script src="js/app.js?v=8.43"></script>
+  <script src="js/app.js?v=8.46"></script>
   <script src="js/upscaler-onnx.js?v=1.1"></script>
   <script src="js/upscaler-ui.js?v=1.1"></script>
   <script src="js/support.js?v=8.19"></script>
