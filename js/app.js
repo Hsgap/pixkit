@@ -5927,7 +5927,7 @@ document.addEventListener('DOMContentLoaded', () => {
       startY = (clientY - rect.top) * scaleY;
 
       isActionActive = true;
-      const curColor = document.getElementById('draw-color')?.value || '#D7F36A';
+      const curColor = document.getElementById('draw-color')?.value || document.getElementById('draw-color-custom')?.value || '#D7F36A';
 
       if (drawMode === 'move') {
         selectedShapeIndex = -1;

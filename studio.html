@@ -2353,7 +2353,7 @@
                   <option value="#F4DF9A">Sun Gold (#F4DF9A)</option>
                   <option value="#E5484D">Red (#E5484D)</option>
                 </select>
-                <input id="txt-color-custom" type="color" value="#FFFFFF" style="width:40px; height:40px; padding:0; border:1px solid var(--line); border-radius:10px; cursor:pointer;" oninput="applyCustomSelectColor('txt-color', this.value); updateTextLive();">
+                <input id="txt-color-custom" type="color" value="#FFFFFF" style="width:40px; height:40px; padding:0; border:1px solid var(--line); border-radius:10px; cursor:pointer;" oninput="applyCustomSelectColor('txt-color', this.value); updateTextLive();" onchange="applyCustomSelectColor('txt-color', this.value); updateTextLive();">
               </div>
             </div>
 
@@ -2468,7 +2468,7 @@
                   <option value="#007AFF">Blue (#007AFF)</option>
                   <option value="#F4DF9A">Yellow (#F4DF9A)</option>
                 </select>
-                <input id="draw-color-custom" type="color" value="#D7F36A" style="width:40px; height:40px; padding:0; border:1px solid var(--line); border-radius:10px; cursor:pointer;" oninput="applyCustomSelectColor('draw-color', this.value);">
+                <input id="draw-color-custom" type="color" value="#D7F36A" style="width:40px; height:40px; padding:0; border:1px solid var(--line); border-radius:10px; cursor:pointer;" oninput="applyCustomSelectColor('draw-color', this.value);" onchange="applyCustomSelectColor('draw-color', this.value);">
               </div>
             </div>
 
@@ -6739,7 +6739,7 @@
   <!-- PixKit Remote Connector to admin.pixkit.site -->
   <script src="js/pixkit-remote.js?v=2.0"></script>
   <script src="js/engine.js?v=2.6"></script>
-  <script src="js/app.js?v=8.42"></script>
+  <script src="js/app.js?v=8.43"></script>
   <script src="js/upscaler-onnx.js?v=1.1"></script>
   <script src="js/upscaler-ui.js?v=1.1"></script>
   <script src="js/support.js?v=8.19"></script>
