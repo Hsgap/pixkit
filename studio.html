@@ -276,7 +276,7 @@
         </div>
 
         <div class="eyebrow" style="margin-bottom: 12px;">Choose a workflow</div>
-        
+
         <div class="category-cards-grid">
           <div class="cat-feature-card highlight" onclick="showView('edit')">
             <div class="cat-card-top">
@@ -2346,14 +2346,14 @@
             <div class="form-group">
               <label class="form-label">Color</label>
               <div style="display:flex; gap:8px;">
-                <select id="txt-color" class="input-select" onchange="updateTextLive()" style="flex:1;">
+                <select id="txt-color" class="input-select" onchange="document.getElementById('txt-color-custom').value = this.value; updateTextLive();" style="flex:1;">
                   <option value="#FFFFFF">White (#FFF)</option>
                   <option value="#22241F">PixKit Ink (#22241F)</option>
                   <option value="#D7F36A">PixKit Lime (#D7F36A)</option>
                   <option value="#F4DF9A">Sun Gold (#F4DF9A)</option>
                   <option value="#E5484D">Red (#E5484D)</option>
                 </select>
-                <input id="txt-color-custom" type="color" value="#FFFFFF" style="width:40px; height:40px; padding:0; border:1px solid var(--line); border-radius:10px; cursor:pointer;" oninput="document.getElementById('txt-color').value = this.value; updateTextLive();">
+                <input id="txt-color-custom" type="color" value="#FFFFFF" style="width:40px; height:40px; padding:0; border:1px solid var(--line); border-radius:10px; cursor:pointer;" oninput="applyCustomSelectColor('txt-color', this.value); updateTextLive();">
               </div>
             </div>
 
@@ -2460,7 +2460,7 @@
             <div class="form-group">
               <label class="form-label">Shape Color</label>
               <div style="display:flex; gap:8px;">
-                <select id="draw-color" class="input-select" style="flex:1;">
+                <select id="draw-color" class="input-select" onchange="document.getElementById('draw-color-custom').value = this.value;" style="flex:1;">
                   <option value="#D7F36A">PixKit Lime (#D7F36A)</option>
                   <option value="#22241F">PixKit Ink (#22241F)</option>
                   <option value="#FFFFFF">White (#FFF)</option>
@@ -2468,7 +2468,7 @@
                   <option value="#007AFF">Blue (#007AFF)</option>
                   <option value="#F4DF9A">Yellow (#F4DF9A)</option>
                 </select>
-                <input id="draw-color-custom" type="color" value="#D7F36A" style="width:40px; height:40px; padding:0; border:1px solid var(--line); border-radius:10px; cursor:pointer;" oninput="document.getElementById('draw-color').value = this.value;">
+                <input id="draw-color-custom" type="color" value="#D7F36A" style="width:40px; height:40px; padding:0; border:1px solid var(--line); border-radius:10px; cursor:pointer;" oninput="applyCustomSelectColor('draw-color', this.value);">
               </div>
             </div>
 
@@ -6739,7 +6739,7 @@
   <!-- PixKit Remote Connector to admin.pixkit.site -->
   <script src="js/pixkit-remote.js?v=2.0"></script>
   <script src="js/engine.js?v=2.6"></script>
-  <script src="js/app.js?v=8.41"></script>
+  <script src="js/app.js?v=8.42"></script>
   <script src="js/upscaler-onnx.js?v=1.1"></script>
   <script src="js/upscaler-ui.js?v=1.1"></script>
   <script src="js/support.js?v=8.19"></script>

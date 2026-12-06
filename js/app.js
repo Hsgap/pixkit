@@ -5650,6 +5650,24 @@ document.addEventListener('DOMContentLoaded', () => {
     updateTextLive();
   }
 
+  window.applyCustomSelectColor = function (selectId, hex) {
+    const sel = document.getElementById(selectId);
+    if (!sel || !hex) return;
+    const upper = hex.toUpperCase();
+    let match = Array.from(sel.options).find(o => o.value.toUpperCase() === upper);
+    if (!match) {
+      match = sel.querySelector('option[data-custom-color="true"]');
+      if (!match) {
+        match = document.createElement('option');
+        match.setAttribute('data-custom-color', 'true');
+        sel.appendChild(match);
+      }
+      match.value = upper;
+      match.textContent = `Custom (${upper})`;
+    }
+    sel.value = match.value;
+  };
+
   window.updateTextLive = function (showDragGuide = false) {
     if (!textCanvas) textCanvas = document.getElementById('canvas-text');
     if (!textCanvas) return;
@@ -18067,7 +18085,15 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(blob => {
           const file = new File([blob], pendingName, { type: pendingType || blob.type });
           setTimeout(() => {
-            if (file.type === 'application/pdf' || pendingName.toLowerCase().endsWith('.pdf')) {
+            if (activeTool === 'upscale' && typeof window.handleWebUpscaleFile === 'function') {
+              window.handleWebUpscaleFile({ target: { files: [file] } });
+            } else if (activeTool === 'batch-edit' && typeof window.handleBatchFilesSelect === 'function') {
+              window.handleBatchFilesSelect({ target: { files: [file] } });
+            } else if (activeTool === 'batch-convert' && typeof window.handleBatchConvertFilesSelect === 'function') {
+              window.handleBatchConvertFilesSelect({ target: { files: [file] } });
+            } else if (activeTool === 'batch-pdf' && typeof window.handleBatchPdfFilesSelect === 'function') {
+              window.handleBatchPdfFilesSelect({ target: { files: [file] } });
+            } else if (file.type === 'application/pdf' || pendingName.toLowerCase().endsWith('.pdf')) {
               if (window.handlePdfMergeFiles && activeTool === 'doc-merge-pdf') {
                 window.handlePdfMergeFiles([file]);
               } else if (window.handlePdfSplitFile && activeTool === 'doc-split-pdf') {
@@ -18436,4 +18462,5 @@ document.addEventListener('DOMContentLoaded', () => {
       openFullscreenPreview();
     }
   });
+
 });
