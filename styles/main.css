@@ -2191,8 +2191,8 @@ body:has(.support-toast-card.visible) .toast-container {
 }
 
 [data-theme="dark"] .segment-btn.active {
-  background: #2A2D25;
-  color: #F2F3EC;
+  background: var(--soft-hover);
+  color: var(--ink);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
@@ -8284,8 +8284,8 @@ aside.batch-settings-panel {
 [data-theme="dark"] .settings-panel.batch-settings-panel,
 [data-theme="dark"] .controls-panel.batch-settings-panel,
 [data-theme="dark"] aside.batch-settings-panel {
-  background: #181915;
-  border-color: rgba(255, 255, 255, 0.08);
+  background: var(--white);
+  border-color: var(--line);
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
 }
 
@@ -8495,8 +8495,8 @@ aside.batch-settings-panel {
 }
 
 [data-theme="dark"] .batch-detail-topbar {
-  background: #181915;
-  border-bottom-color: rgba(255, 255, 255, 0.08);
+  background: var(--white);
+  border-bottom-color: var(--line);
   box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.4);
 }
 
