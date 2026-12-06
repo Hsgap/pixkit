@@ -1666,8 +1666,9 @@
     function openStudioTarget(e, toolId) {
       if (e) e.preventDefault();
       localStorage.setItem('pixkit_entered', 'true');
-      localStorage.setItem('pixkit_target_route', '#/tool/' + (toolId || TARGET_TOOL_ID));
-      window.location.href = 'studio';
+      const t = toolId || TARGET_TOOL_ID;
+      localStorage.setItem('pixkit_target_route', '#/tool/' + t);
+      window.location.href = 'studio?tool=' + encodeURIComponent(t);
     }
 
     function triggerFilePicker() {
@@ -1745,11 +1746,11 @@
             sessionStorage.setItem('pixkit_pending_file_name', file.name);
             sessionStorage.setItem('pixkit_pending_file_type', file.type);
           } catch (_) {}
-          window.location.href = 'studio';
+          window.location.href = 'studio?tool=' + encodeURIComponent(TARGET_TOOL_ID);
         };
         reader.readAsDataURL(file);
       } catch (err) {
-        window.location.href = 'studio';
+        window.location.href = 'studio?tool=' + encodeURIComponent(TARGET_TOOL_ID);
       }
     }
   </script>
