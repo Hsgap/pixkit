@@ -821,7 +821,7 @@ body.leaderboard-active .floating-dock-wrapper {
 }
 
 [data-theme="dark"] .cat-feature-card.highlight {
-  background: #1C1F16;
+  background: var(--white);
 }
 
 .cat-card-top {
@@ -905,13 +905,13 @@ body.leaderboard-active .floating-dock-wrapper {
 }
 
 [data-theme="dark"] .pixkit-app-banner {
-  background: #1C1F16;
-  border-color: rgba(255, 255, 255, 0.08);
+  background: var(--white);
+  border-color: var(--line);
   box-shadow: none;
 }
 
 [data-theme="dark"] .pixkit-app-banner:hover {
-  border-color: rgba(215, 243, 106, 0.3);
+  border-color: var(--accent-lime-border);
 }
 
 .app-banner-left {
@@ -4467,14 +4467,14 @@ body.dock-is-dragging * {
 }
 
 [data-theme="dark"] .recent-filter-pill {
-  background: #1C1F16;
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #A3A39A;
+  background: var(--white);
+  border-color: var(--line);
+  color: var(--muted);
 }
 
 [data-theme="dark"] .recent-filter-pill:hover {
-  background: #25291D;
-  color: #FBFBF8;
+  background: var(--soft-hover);
+  color: var(--ink);
 }
 
 [data-theme="dark"] .recent-filter-pill.active {
@@ -4540,14 +4540,14 @@ body.dock-is-dragging * {
 }
 
 [data-theme="dark"] .recent-search-input {
-  background: #1C1F16;
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #FBFBF8;
+  background: var(--white);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 [data-theme="dark"] .recent-search-input:focus {
   border-color: var(--lime);
-  box-shadow: 0 0 0 3px rgba(212, 245, 61, 0.15);
+  box-shadow: 0 0 0 3px var(--lime-tint);
 }
 
 .recent-search-clear {
@@ -4641,8 +4641,8 @@ body.dock-is-dragging * {
 }
 
 [data-theme="dark"] .recent-empty-search-state {
-  background: #1C1F16;
-  border-color: rgba(255, 255, 255, 0.15);
+  background: var(--white);
+  border-color: var(--line);
 }
 
 .recent-empty-search-icon {
@@ -4682,8 +4682,8 @@ body.dock-is-dragging * {
 }
 
 [data-theme="dark"] .recent-active-session-banner {
-  background: #1C1F16;
-  border-color: rgba(215, 243, 106, 0.35);
+  background: var(--white);
+  border-color: var(--accent-lime-border);
 }
 
 .recent-active-left {
@@ -11310,7 +11310,11 @@ html.is-theme-transitioning .btn-secondary,
 html.is-theme-transitioning .action-btn-sm,
 html.is-theme-transitioning .leaderboard-topbar,
 html.is-theme-transitioning .leaderboard-support-btn,
-html.is-theme-transitioning .join-card-btn {
+html.is-theme-transitioning .join-card-btn,
+html.is-theme-transitioning .recent-filter-pill,
+html.is-theme-transitioning .recent-search-input,
+html.is-theme-transitioning .recent-empty-search-state,
+html.is-theme-transitioning .recent-active-session-banner {
   transition: background-color 1.1s cubic-bezier(0.22, 1, 0.36, 1),
               border-color 1.1s cubic-bezier(0.22, 1, 0.36, 1),
               color 0.85s ease !important;
