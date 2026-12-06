@@ -4171,7 +4171,7 @@ html.dock-intro-seen .floating-dock-item {
 }
 
 [data-theme="dark"] .floating-dock-container {
-  background: rgba(26, 28, 22, 0.86);
+  background: color-mix(in srgb, var(--white) 88%, transparent);
   border: 1px solid var(--line);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
 }
@@ -4268,7 +4268,7 @@ body.dock-is-dragging * {
   color: #121310;
   background: var(--lime);
   border-color: var(--accent-lime-border);
-  box-shadow: 0 4px 14px rgba(215, 243, 106, 0.45);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--lime) 42%, transparent);
 }
 
 [data-theme="dark"] .floating-dock-item:hover {
@@ -4282,7 +4282,7 @@ body.dock-is-dragging * {
   color: #121310;
   background: var(--lime);
   border-color: var(--lime);
-  box-shadow: 0 0 18px rgba(215, 243, 106, 0.4);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--lime) 42%, transparent);
 }
 
 [data-theme="dark"] .floating-dock-item:hover {
@@ -4296,7 +4296,7 @@ body.dock-is-dragging * {
   color: #121310;
   background: var(--lime);
   border-color: var(--lime);
-  box-shadow: 0 0 18px rgba(215, 243, 106, 0.4);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--lime) 42%, transparent);
 }
 
 .dock-icon-inner {
@@ -8326,17 +8326,17 @@ aside.batch-settings-panel {
 }
 
 [data-theme="dark"] .batch-control-center-panel {
-  scrollbar-color: #181915 #181915;
+  scrollbar-color: var(--white) var(--white);
 }
 
 [data-theme="dark"] .batch-control-center-panel::-webkit-scrollbar-track,
 [data-theme="dark"] .batch-settings-panel::-webkit-scrollbar-track {
-  background: #181915 !important;
+  background: var(--white) !important;
 }
 
 [data-theme="dark"] .batch-control-center-panel::-webkit-scrollbar-thumb,
 [data-theme="dark"] .batch-settings-panel::-webkit-scrollbar-thumb {
-  background: #181915 !important;
+  background: var(--white) !important;
 }
 
 .batch-cc-view {
@@ -9050,47 +9050,47 @@ aside.batch-settings-panel {
 }
 
 [data-theme="dark"] .batch-thumb-card {
-  background: #171815;
+  background: var(--white);
 }
 
 [data-theme="dark"] .batch-thumb-card.active {
-  background: #1c1d19;
+  background: var(--soft);
   border-color: var(--lime);
 }
 
 [data-theme="dark"] .batch-acc-item,
 [data-theme="dark"] .batch-tool-nav-item {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--soft);
 }
 
 [data-theme="dark"] .batch-tool-nav-item:hover {
-  background: #191a16;
+  background: var(--soft-hover);
   border-color: var(--lime);
 }
 
 [data-theme="dark"] .batch-detail-back-btn {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.12);
+  background: var(--soft);
+  border-color: var(--line);
 }
 
 [data-theme="dark"] .batch-detail-back-btn:hover {
-  background: #1f201c;
+  background: var(--soft-hover);
   border-color: var(--lime);
 }
 
 [data-theme="dark"] .batch-acc-item.open {
-  background: #191a16;
+  background: var(--soft);
 }
 
 [data-theme="dark"] .batch-preview-nav-btn {
-  background: rgba(28, 29, 25, 0.92);
-  border-color: rgba(255, 255, 255, 0.16);
-  color: #f4f5f0;
+  background: color-mix(in srgb, var(--white) 92%, transparent);
+  border-color: var(--line-strong);
+  color: var(--ink);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
 }
 
 [data-theme="dark"] .batch-preview-nav-btn:hover {
-  background: #252622;
+  background: var(--soft-hover);
   border-color: var(--lime);
   color: var(--lime);
 }
@@ -10375,22 +10375,22 @@ aside.batch-settings-panel {
 }
 .batch-thumb-edit-btn.is-custom {
   background: rgba(215, 243, 106, 0.22);
-  border-color: rgba(215, 243, 106, 0.65);
+  border-color: var(--accent-lime-border);
   color: var(--ink);
   font-weight: 700;
 }
 [data-theme="dark"] .batch-scope-switcher-bar {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--soft);
 }
 [data-theme="dark"] .batch-scope-tab.active {
-  background: #242520;
+  background: var(--white);
 }
 [data-theme="dark"] .batch-thumb-edit-btn {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--soft);
 }
 [data-theme="dark"] .batch-thumb-edit-btn.is-custom {
-  background: rgba(215, 243, 106, 0.18);
-  color: #d7f36a;
+  background: var(--lime-tint);
+  color: var(--lime);
 }
 
 /* ========================================================
