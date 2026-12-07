@@ -125,7 +125,7 @@
     })();
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="styles/main.css?v=8.57">
+  <link rel="stylesheet" href="styles/main.css?v=8.60">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#FBFBF8">
 </head>
@@ -1097,7 +1097,7 @@
                 </div>
               </div>
 
-              <div class="settings-row" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line);">
+              <div class="settings-row" style="margin-top: 12px; padding-top: 12px;">
                 <div class="settings-row-label">
                   <strong>Dynamic Image Theme</strong>
                   <div class="settings-help">Adapt Studio accent &amp; surface colors to match your uploaded photo</div>
@@ -1107,6 +1107,23 @@
                     <input type="checkbox" id="settings-dynamic-theme-toggle" checked onchange="setDynamicThemeEnabled(this.checked)">
                     <span class="slider-round"></span>
                   </label>
+                </div>
+              </div>
+
+              <div class="dyn-scope-collapse is-open" id="dynamic-theme-mode-collapse">
+                <div class="dyn-scope-inner">
+                  <div class="settings-row" id="dynamic-theme-mode-row" style="margin-top: 10px; padding-top: 10px; border-bottom: none; flex-wrap: wrap; gap: 10px;">
+                    <div class="settings-row-label">
+                      <strong>Dynamic Color Scope</strong>
+                      <div class="settings-help">Choose whether only icons/UI accents adapt or the full background too</div>
+                    </div>
+                    <div class="settings-row-action" style="width: 100%; max-width: 340px;">
+                      <div class="segmented-control" role="group" aria-label="Dynamic Color Scope">
+                        <button type="button" class="segment-btn" id="dyn-mode-accents" onclick="setDynamicThemeMode('accents')">Accents &amp; UI Only</button>
+                        <button type="button" class="segment-btn active" id="dyn-mode-full" onclick="setDynamicThemeMode('full')">Full Background &amp; UI</button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1231,7 +1248,7 @@
                   </div>
                 </div>
               </div>
-              <div class="settings-row" style="font-size: 11.5px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 10px; margin-top: 2px;">
+              <div class="settings-row" style="font-size: 11.5px; color: var(--muted); padding-top: 10px; margin-top: 2px; border-bottom: none;">
                 <span>Sync Interval</span>
                 <span class="settings-presence-rate">Every 5 seconds</span>
               </div>
@@ -6753,7 +6770,7 @@
   <!-- PixKit Remote Connector to admin.pixkit.site -->
   <script src="js/pixkit-remote.js?v=2.0"></script>
   <script src="js/engine.js?v=2.6"></script>
-  <script src="js/app.js?v=8.46"></script>
+  <script src="js/app.js?v=8.53"></script>
   <script src="js/upscaler-onnx.js?v=1.1"></script>
   <script src="js/upscaler-ui.js?v=1.1"></script>
   <script src="js/support.js?v=8.19"></script>

@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let hasUserAddedImage = false;
   let lastExtractedColors = null;
   let dynamicThemeEnabled = localStorage.getItem('pixkit_dynamic_theme') !== 'false';
+  let dynamicThemeMode = localStorage.getItem('pixkit_dynamic_theme_mode') === 'accents' ? 'accents' : 'full';
   const DYNAMIC_THEME_VARS = [
     '--ink', '--paper', '--white', '--surface', '--muted', '--line', '--soft',
     '--lime', '--stage', '--lime-hover', '--lime-tint', '--soft-hover',
@@ -404,6 +405,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
     rootStyle.setProperty('--lime', `hsl(${h1Raw}, ${sAcc}%, ${lAcc}%)`);
 
+    if (dynamicThemeMode === 'accents') {
+      ['--ink', '--paper', '--white', '--surface', '--muted', '--line', '--line-strong', '--stage', '--topbar-bg']
+        .forEach(v => rootStyle.removeProperty(v));
+      if (isDark) {
+        rootStyle.setProperty('--soft', `hsl(${h1Raw}, ${Math.min(28, sSurf1 + 4)}%, 16%)`);
+        rootStyle.setProperty('--soft-hover', `hsl(${h1Raw}, ${Math.min(30, sSurf1 + 6)}%, 20%)`);
+        rootStyle.setProperty('--lime-hover', `hsl(${h1Raw}, ${sAcc}%, ${Math.min(82, lAcc + 6)}%)`);
+        rootStyle.setProperty('--lime-tint', `hsl(${h1Raw}, ${Math.min(45, s1Raw)}%, 18%)`);
+        rootStyle.setProperty('--accent-lime-border', `hsl(${h1Raw}, ${Math.min(55, s1Raw)}%, 42%)`);
+        rootStyle.setProperty('--accent-olive', `hsl(${h1Raw}, ${Math.min(65, s1Raw)}%, 62%)`);
+      } else {
+        const sSoftLight = Math.min(34, Math.max(16, Math.round(s1Raw * 0.42)));
+        rootStyle.setProperty('--soft', `hsl(${h1Raw}, ${sSoftLight}%, 94.5%)`);
+        rootStyle.setProperty('--soft-hover', `hsl(${h1Raw}, ${Math.min(38, sSoftLight + 4)}%, 89%)`);
+        rootStyle.setProperty('--lime-hover', `hsl(${h1Raw}, ${sAcc}%, ${Math.max(52, lAcc - 5)}%)`);
+        rootStyle.setProperty('--lime-tint', `hsl(${h1Raw}, ${Math.min(72, s1Raw)}%, 90%)`);
+        rootStyle.setProperty('--accent-lime-border', `hsl(${h1Raw}, ${Math.min(64, s1Raw)}%, 56%)`);
+        rootStyle.setProperty('--accent-olive', `hsl(${h1Raw}, ${Math.min(68, s1Raw)}%, 31%)`);
+      }
+      return;
+    }
+
     if (isDark) {
       rootStyle.setProperty('--ink', `hsl(${h1Raw}, ${Math.min(18, sSurf1)}%, 94%)`);
       rootStyle.setProperty('--paper', `hsl(${h2Raw}, ${sSurf2}%, 8%)`);
@@ -421,29 +444,40 @@ document.addEventListener('DOMContentLoaded', () => {
       rootStyle.setProperty('--accent-olive', `hsl(${h1Raw}, ${Math.min(65, s1Raw)}%, 62%)`);
       rootStyle.setProperty('--topbar-bg', `hsla(${h2Raw}, ${sSurf2}%, 8%, 0.92)`);
     } else {
-      rootStyle.setProperty('--ink', `hsl(${h1Raw}, ${Math.min(20, sSurf1)}%, 12%)`);
-      rootStyle.setProperty('--paper', `hsl(${h2Raw}, ${sSurf2}%, 97%)`);
-      rootStyle.setProperty('--white', `hsl(${h2Raw}, ${Math.min(20, sSurf2)}%, 99%)`);
-      rootStyle.setProperty('--surface', `hsl(${h2Raw}, ${Math.min(20, sSurf2)}%, 99%)`);
-      rootStyle.setProperty('--muted', `hsl(${h1Raw}, ${Math.min(12, sSurf1)}%, 38%)`);
-      rootStyle.setProperty('--line', `hsl(${h2Raw}, ${Math.min(18, sSurf2)}%, 87%)`);
-      rootStyle.setProperty('--line-strong', `hsl(${h2Raw}, ${Math.min(20, sSurf2)}%, 77%)`);
-      rootStyle.setProperty('--soft', `hsl(${h1Raw}, ${Math.min(26, sSurf1 + 4)}%, 93%)`);
-      rootStyle.setProperty('--soft-hover', `hsl(${h1Raw}, ${Math.min(30, sSurf1 + 6)}%, 89%)`);
-      rootStyle.setProperty('--stage', `hsl(${h2Raw}, ${sSurf2}%, 91%)`);
+      const sBgLight = Math.min(42, Math.max(22, Math.round(s1Raw * 0.55)));
+      const sCardLight = Math.min(26, Math.max(12, Math.round(s1Raw * 0.32)));
+      const sSoftLight = Math.min(34, Math.max(16, Math.round(s1Raw * 0.42)));
+      rootStyle.setProperty('--ink', `hsl(${h1Raw}, ${Math.min(24, sSurf1)}%, 11%)`);
+      rootStyle.setProperty('--paper', `hsl(${h1Raw}, ${sBgLight}%, 91%)`);
+      rootStyle.setProperty('--white', `hsl(${h1Raw}, ${sCardLight}%, 97.5%)`);
+      rootStyle.setProperty('--surface', `hsl(${h1Raw}, ${sCardLight}%, 97.5%)`);
+      rootStyle.setProperty('--muted', `hsl(${h1Raw}, ${Math.min(20, sSurf1)}%, 33%)`);
+      rootStyle.setProperty('--line', `hsl(${h1Raw}, ${sCardLight}%, 82%)`);
+      rootStyle.setProperty('--line-strong', `hsl(${h1Raw}, ${Math.min(28, sCardLight + 4)}%, 72%)`);
+      rootStyle.setProperty('--soft', `hsl(${h1Raw}, ${sSoftLight}%, 94.5%)`);
+      rootStyle.setProperty('--soft-hover', `hsl(${h1Raw}, ${Math.min(38, sSoftLight + 4)}%, 89%)`);
+      rootStyle.setProperty('--stage', `hsl(${h1Raw}, ${Math.min(32, sSoftLight)}%, 87%)`);
       rootStyle.setProperty('--lime-hover', `hsl(${h1Raw}, ${sAcc}%, ${Math.max(52, lAcc - 5)}%)`);
-      rootStyle.setProperty('--lime-tint', `hsl(${h1Raw}, ${Math.min(65, s1Raw)}%, 94%)`);
-      rootStyle.setProperty('--accent-lime-border', `hsl(${h1Raw}, ${Math.min(60, s1Raw)}%, 62%)`);
-      rootStyle.setProperty('--accent-olive', `hsl(${h1Raw}, ${Math.min(65, s1Raw)}%, 36%)`);
-      rootStyle.setProperty('--topbar-bg', `hsla(${h2Raw}, ${sSurf2}%, 97%, 0.92)`);
+      rootStyle.setProperty('--lime-tint', `hsl(${h1Raw}, ${Math.min(72, s1Raw)}%, 90%)`);
+      rootStyle.setProperty('--accent-lime-border', `hsl(${h1Raw}, ${Math.min(64, s1Raw)}%, 56%)`);
+      rootStyle.setProperty('--accent-olive', `hsl(${h1Raw}, ${Math.min(68, s1Raw)}%, 31%)`);
+      rootStyle.setProperty('--topbar-bg', `hsla(${h1Raw}, ${sBgLight}%, 91%, 0.84)`);
     }
+  }
+
+  function syncDynamicThemeSettingsUI() {
+    const toggleEl = document.getElementById('settings-dynamic-theme-toggle');
+    if (toggleEl) toggleEl.checked = dynamicThemeEnabled;
+    const collapseEl = document.getElementById('dynamic-theme-mode-collapse');
+    if (collapseEl) collapseEl.classList.toggle('is-open', dynamicThemeEnabled);
+    document.getElementById('dyn-mode-accents')?.classList.toggle('active', dynamicThemeMode === 'accents');
+    document.getElementById('dyn-mode-full')?.classList.toggle('active', dynamicThemeMode === 'full');
   }
 
   window.setDynamicThemeEnabled = function (enabled) {
     dynamicThemeEnabled = !!enabled;
     localStorage.setItem('pixkit_dynamic_theme', dynamicThemeEnabled ? 'true' : 'false');
-    const toggleEl = document.getElementById('settings-dynamic-theme-toggle');
-    if (toggleEl) toggleEl.checked = dynamicThemeEnabled;
+    syncDynamicThemeSettingsUI();
     if (dynamicThemeEnabled && lastExtractedColors && hasUserAddedImage) {
       applyDynamicImageTheme(lastExtractedColors);
     } else {
@@ -451,6 +485,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (typeof showToast === 'function') {
       showToast(dynamicThemeEnabled ? 'Dynamic Image Theme enabled' : 'Restored default PixKit theme');
+    }
+  };
+
+  window.setDynamicThemeMode = function (mode) {
+    dynamicThemeMode = mode === 'accents' ? 'accents' : 'full';
+    localStorage.setItem('pixkit_dynamic_theme_mode', dynamicThemeMode);
+    syncDynamicThemeSettingsUI();
+    if (dynamicThemeEnabled && lastExtractedColors && hasUserAddedImage) {
+      applyDynamicImageTheme(lastExtractedColors);
+    }
+    if (typeof showToast === 'function') {
+      showToast(dynamicThemeMode === 'accents' ? 'Dynamic Theme: Accents & UI only' : 'Dynamic Theme: Full background & UI');
     }
   };
 
@@ -463,6 +509,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (hasUserAddedImage && engine && engine.activeCanvas && engine.filename !== 'mountain-view.jpg' && !engine.isSampleArtwork) {
       try {
         imgEl.src = engine.activeCanvas.toDataURL('image/jpeg', 0.92);
+        imgEl.classList.remove('stage-img-fade-down', 'stage-img-fade-up-prep', 'stage-img-fade-up-active');
         imgEl.style.display = 'block';
         artworkEl.style.display = 'none';
         const cols = extractAmbientColors(engine.activeCanvas);
@@ -501,8 +548,7 @@ document.addEventListener('DOMContentLoaded', () => {
     heroPreview.addEventListener('mouseenter', () => homeView.classList.add('is-ambient-boost'));
     heroPreview.addEventListener('mouseleave', () => homeView.classList.remove('is-ambient-boost'));
   }
-  const dynToggleEl = document.getElementById('settings-dynamic-theme-toggle');
-  if (dynToggleEl) dynToggleEl.checked = dynamicThemeEnabled;
+  syncDynamicThemeSettingsUI();
 
   // ==============================================================
   // MAGIC UI ANIMATED THEME TOGGLER (View Transitions Circular Ripple)
@@ -1400,6 +1446,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function startPreviewFadeUp() {
     clearTimeout(stageTransitionTimer);
+    document.getElementById('hero-preview-img')?.classList.remove('stage-img-fade-down', 'stage-img-fade-up-prep', 'stage-img-fade-up-active');
     const elements = getActivePreviewElements();
     if (elements.length === 0) return;
 
