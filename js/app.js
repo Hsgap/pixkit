@@ -4212,6 +4212,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const container = document.getElementById('floatingDockNav');
     const path = document.getElementById('dockElasticPath');
     const pathClip = document.getElementById('dockElasticPathClip');
+    const glowPath = document.getElementById('dockElasticGlowPath');
     if (!wrapper || !container || !path) return;
 
     const items = Array.from(container.querySelectorAll('.floating-dock-item'));
@@ -4305,6 +4306,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       path.setAttribute('d', d);
       if (pathClip) pathClip.setAttribute('d', d);
+      if (glowPath) glowPath.setAttribute('d', d);
     }
 
     // Dynamic magnification integration: called by initFloatingDockPhysics on hover
@@ -18660,6 +18662,133 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   initFullscreenPanAndZoom();
+
+  // Aceternity-style Cursor-Reactive Border Glow (Theme-Matched)
+  (function initAceternityGlowingBorders() {
+    if (!window.matchMedia || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const GLOW_SELECTOR = [
+      '.cat-feature-card',
+      '.upload-zone',
+      '.pixkit-app-banner',
+      '.tool-row-card',
+      '.settings-panel-card',
+      '.recent-file-card',
+      '.recent-active-session-banner',
+      '.settings-panel',
+      '.controls-panel',
+      '.leaderboard-collection-card',
+      '.leaderboard-empty-state',
+      '.leaderboard-join-card'
+    ].join(', ');
+
+    const PROXIMITY = 64;
+    const LERP_FACTOR = 0.12;
+    let lastX = -9999;
+    let lastY = -9999;
+    let rafId = null;
+
+    function updateGlowTargets() {
+      rafId = null;
+      const scope = document.body.classList.contains('leaderboard-active')
+        ? document.querySelector('.leaderboard-screen')
+        : document.querySelector('.view.active');
+      if (!scope) return;
+
+      let needsMoreFrames = false;
+      const cards = Array.from(scope.querySelectorAll(GLOW_SELECTOR));
+      if (!document.body.classList.contains('leaderboard-active')) {
+        const dockContainer = document.querySelector('.floating-dock-container');
+        if (dockContainer) cards.push(dockContainer);
+      }
+      for (let i = 0; i < cards.length; i++) {
+        const el = cards[i];
+        if (!el.classList.contains('pixkit-glow-target')) {
+          el.classList.add('pixkit-glow-target');
+        }
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) continue;
+
+        const isNear =
+          lastX >= rect.left - PROXIMITY &&
+          lastX <= rect.right + PROXIMITY &&
+          lastY >= rect.top - PROXIMITY &&
+          lastY <= rect.bottom + PROXIMITY;
+
+        if (!isNear) {
+          if (el._glowActive) {
+            el._glowActive = false;
+            el.style.setProperty('--glow-active', '0');
+          }
+          continue;
+        }
+
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * 0.5;
+        const targetAngle = (Math.atan2(lastY - cy, lastX - cx) * 180) / Math.PI + 90;
+
+        if (typeof el._glowAngle !== 'number') {
+          el._glowAngle = targetAngle;
+        }
+        el._glowTarget = targetAngle;
+
+        const diff = ((el._glowTarget - el._glowAngle + 540) % 360) - 180;
+        if (Math.abs(diff) > 0.25) {
+          el._glowAngle += diff * LERP_FACTOR;
+          needsMoreFrames = true;
+        } else {
+          el._glowAngle = el._glowTarget;
+        }
+
+        const targetX = lastX - rect.left;
+        const targetY = lastY - rect.top;
+        if (typeof el._glowX !== 'number') {
+          el._glowX = targetX;
+          el._glowY = targetY;
+        }
+        const dxPos = targetX - el._glowX;
+        const dyPos = targetY - el._glowY;
+        if (Math.abs(dxPos) > 0.4 || Math.abs(dyPos) > 0.4) {
+          el._glowX += dxPos * LERP_FACTOR;
+          el._glowY += dyPos * LERP_FACTOR;
+          needsMoreFrames = true;
+        } else {
+          el._glowX = targetX;
+          el._glowY = targetY;
+        }
+
+        el.style.setProperty('--glow-start', el._glowAngle.toFixed(1));
+        el.style.setProperty('--glow-x', `${el._glowX.toFixed(1)}px`);
+        el.style.setProperty('--glow-y', `${el._glowY.toFixed(1)}px`);
+        if (el.id === 'floatingDockNav') {
+          const dockGlowGrad = document.getElementById('dockElasticGlowGrad');
+          if (dockGlowGrad) {
+            dockGlowGrad.setAttribute('cx', el._glowX.toFixed(1));
+            dockGlowGrad.setAttribute('cy', el._glowY.toFixed(1));
+          }
+        }
+        if (!el._glowActive) {
+          el._glowActive = true;
+          el.style.setProperty('--glow-active', '1');
+        }
+      }
+
+      if (needsMoreFrames) {
+        rafId = requestAnimationFrame(updateGlowTargets);
+      }
+    }
+
+    document.addEventListener('pointermove', (e) => {
+      lastX = e.clientX;
+      lastY = e.clientY;
+      if (!rafId) rafId = requestAnimationFrame(updateGlowTargets);
+    }, { passive: true });
+
+    document.addEventListener('pointerleave', () => {
+      lastX = -9999;
+      lastY = -9999;
+      if (!rafId) rafId = requestAnimationFrame(updateGlowTargets);
+    });
+  })();
 
   // Keyboard navigation for Fullscreen Modal
   window.addEventListener('keydown', (e) => {

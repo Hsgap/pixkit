@@ -11349,3 +11349,44 @@ html.is-theme-transitioning .recent-active-session-banner {
   overflow: hidden;
   min-height: 0;
 }
+
+/* Aceternity-style Cursor-Reactive Border Glow (Theme-Matched) */
+@media (hover: hover) and (pointer: fine) {
+  .floating-dock-container {
+    position: relative;
+  }
+
+  .floating-dock-container.is-dragging::after,
+  .floating-dock-container.is-recoiling::after {
+    opacity: 0 !important;
+    transition: opacity 0.12s ease !important;
+  }
+
+  .pixkit-glow-target {
+    position: relative;
+  }
+
+  .pixkit-glow-target::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    padding: 2px;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 4;
+    opacity: var(--glow-active, 0);
+    transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    background: conic-gradient(
+      from calc((var(--glow-start, 0) - 38) * 1deg),
+      transparent 0deg,
+      var(--accent-lime-border) 14deg,
+      var(--lime) 38deg,
+      var(--accent-olive) 62deg,
+      transparent 80deg
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+}
