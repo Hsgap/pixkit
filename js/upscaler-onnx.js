@@ -248,12 +248,36 @@
     const { session, backend } = await getSession(modelId, preferWebGPU, onProgress);
     const ort = window.ort;
 
-    const srcW = sourceCanvas.width;
-    const srcH = sourceCanvas.height;
-    const sCtx = sourceCanvas.getContext('2d', { willReadFrequently: true });
+    const modelScale = model.scale || 4;
+    // Guard against browser canvas / OOM tab crashes on very large photos
+    const MAX_OUT_DIM = 8192;
+    const MAX_OUT_PIXELS = 48000000;
+    let workCanvas = sourceCanvas;
+    let srcW = sourceCanvas.width;
+    let srcH = sourceCanvas.height;
+    const estOutW = srcW * modelScale;
+    const estOutH = srcH * modelScale;
+    const dimRatio = Math.min(1, MAX_OUT_DIM / estOutW, MAX_OUT_DIM / estOutH);
+    const pixRatio = estOutW * estOutH > MAX_OUT_PIXELS ? Math.sqrt(MAX_OUT_PIXELS / (estOutW * estOutH)) : 1;
+    const safeRatio = Math.min(dimRatio, pixRatio);
+    if (safeRatio < 1) {
+      const safeW = Math.max(1, Math.floor(srcW * safeRatio));
+      const safeH = Math.max(1, Math.floor(srcH * safeRatio));
+      const tmp = document.createElement('canvas');
+      tmp.width = safeW;
+      tmp.height = safeH;
+      const tCtx = tmp.getContext('2d');
+      tCtx.imageSmoothingEnabled = true;
+      tCtx.imageSmoothingQuality = 'high';
+      tCtx.drawImage(sourceCanvas, 0, 0, safeW, safeH);
+      workCanvas = tmp;
+      srcW = safeW;
+      srcH = safeH;
+    }
+
+    const sCtx = workCanvas.getContext('2d', { willReadFrequently: true });
     const srcImg = sCtx.getImageData(0, 0, srcW, srcH).data;
 
-    const modelScale = model.scale || 4;
     const rawW = srcW * modelScale;
     const rawH = srcH * modelScale;
     const rawCanvas = document.createElement('canvas');
@@ -305,13 +329,7 @@
     const outPlane2 = outPlane * 2;
     const INV_255 = 1 / 255;
 
-    const yieldFrame = () => new Promise((r) => {
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(r);
-      } else {
-        setTimeout(r, 0);
-      }
-    });
+    const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
 
     let doneTiles = 0;
     for (let ty = 0; ty < tilesY; ty++) {
@@ -420,9 +438,7 @@
             percent: Math.round((doneTiles / totalTiles) * 100)
           });
         }
-        if ((doneTiles & 3) === 0 || doneTiles === totalTiles) {
-          await yieldFrame();
-        }
+        await yieldFrame();
       }
     }
 
