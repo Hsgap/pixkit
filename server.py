@@ -72,11 +72,14 @@ class PixKitHandler(http.server.SimpleHTTPRequestHandler):
             
         if clean.startswith('/mobile/'):
             rel = clean[len('/mobile/'):].lstrip('/')
-            target = os.path.join(MOBILE_DIR, rel)
-            if not os.path.exists(target) and not os.path.splitext(rel)[1]:
-                if os.path.isfile(target + '.html'):
-                    return target + '.html'
-            return target
+            mobile_root = os.path.realpath(MOBILE_DIR)
+            resolved = os.path.realpath(os.path.join(mobile_root, rel))
+            if os.path.commonpath([mobile_root, resolved]) != mobile_root:
+                return os.path.join(mobile_root, '__forbidden__')
+            if not os.path.exists(resolved) and not os.path.splitext(rel)[1]:
+                if os.path.isfile(resolved + '.html'):
+                    return resolved + '.html'
+            return resolved
             
         default_target = super().translate_path(path)
         if not os.path.exists(default_target) and not os.path.splitext(clean)[1]:

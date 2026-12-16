@@ -3106,15 +3106,22 @@
       if (!el) return;
 
       const targetText = el.getAttribute('data-text') || el.innerText.trim();
-      const CHARS = '!@#$%^&*()_+-=~[]{}|;:,.<>?/0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+      const CHARS = '!@#$%^*()_+-=~[]{}|;:,.?/0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
       let isAnimating = false;
+
+      function escapeChar(c) {
+        if (c === '&') return '&amp;';
+        if (c === '<') return '&lt;';
+        if (c === '>') return '&gt;';
+        return c;
+      }
 
       function scrambleAndDecrypt() {
         if (isAnimating) return;
         isAnimating = true;
 
         const length = targetText.length;
-        const totalFrames = length * 3 + 12;
+        const totalFrames = Math.min(42, Math.max(24, Math.ceil(length * 0.6)));
         let frame = 0;
 
         function update() {
@@ -3130,7 +3137,7 @@
             }
 
             if (i < resolvedCount) {
-              html += `<span class="resolved-char">${char}</span>`;
+              html += `<span class="resolved-char">${escapeChar(char)}</span>`;
             } else {
               const randomChar = CHARS[Math.floor(Math.random() * CHARS.length)];
               html += `<span class="scrambled-char">${randomChar}</span>`;
@@ -3142,7 +3149,7 @@
           if (frame < totalFrames) {
             setTimeout(update, 28);
           } else {
-            el.innerHTML = targetText;
+            el.textContent = targetText;
             isAnimating = false;
           }
         }

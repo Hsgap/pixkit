@@ -1752,22 +1752,44 @@
     function forwardFileToStudio(file) {
       localStorage.setItem('pixkit_entered', 'true');
       localStorage.setItem('pixkit_target_route', '#/tool/' + TARGET_TOOL_ID);
-      
-      // Store pending file metadata in sessionStorage
-      try {
-        const reader = new FileReader();
-        reader.onload = function(evt) {
-          try {
-            sessionStorage.setItem('pixkit_pending_file_data', evt.target.result);
-            sessionStorage.setItem('pixkit_pending_file_name', file.name);
-            sessionStorage.setItem('pixkit_pending_file_type', file.type);
-          } catch (_) {}
+
+      function fallbackSession() {
+        try {
+          const reader = new FileReader();
+          reader.onload = function(evt) {
+            try {
+              sessionStorage.setItem('pixkit_pending_file_data', evt.target.result);
+              sessionStorage.setItem('pixkit_pending_file_name', file.name);
+              sessionStorage.setItem('pixkit_pending_file_type', file.type);
+            } catch (_) {}
+            window.location.href = 'studio';
+          };
+          reader.readAsDataURL(file);
+        } catch (err) {
           window.location.href = 'studio';
-        };
-        reader.readAsDataURL(file);
-      } catch (err) {
-        window.location.href = 'studio';
+        }
       }
+
+      if (window.indexedDB) {
+        try {
+          const req = indexedDB.open('pixkit_pending_transfer', 1);
+          req.onupgradeneeded = function() {
+            if (!req.result.objectStoreNames.contains('pending')) {
+              req.result.createObjectStore('pending');
+            }
+          };
+          req.onsuccess = function() {
+            const db = req.result;
+            const tx = db.transaction('pending', 'readwrite');
+            tx.objectStore('pending').put({ blob: file, name: file.name, type: file.type }, 'file');
+            tx.oncomplete = function() { window.location.href = 'studio'; };
+            tx.onerror = fallbackSession;
+          };
+          req.onerror = fallbackSession;
+          return;
+        } catch (_) {}
+      }
+      fallbackSession();
     }
   </script>
 </body>

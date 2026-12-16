@@ -1526,7 +1526,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (e.target.files && e.target.files.length > 0) {
         const files = Array.from(e.target.files);
         if (files.length === 1) {
-          handleImageFile(files[0]);
+          handleImageFile(files[0]).catch(() => {});
         } else {
           for (let i = 0; i < files.length; i++) {
             const f = files[i];
@@ -13646,6 +13646,37 @@ document.addEventListener('DOMContentLoaded', () => {
     return pages;
   }
 
+  function updatePdfExtractUI() {
+    const { pages, format, scale, numPages } = pdfExtractState;
+    const targetPages = getTargetExportPages();
+
+    const totalEl = document.getElementById('pdf-summary-total');
+    const selectedEl = document.getElementById('pdf-summary-selected');
+    const formatEl = document.getElementById('pdf-summary-format');
+    const counterEl = document.getElementById('pdf-extract-page-counter');
+    const hintEl = document.getElementById('pdf-extract-status-hint');
+
+    if (totalEl) totalEl.textContent = numPages.toString();
+    if (selectedEl) selectedEl.textContent = `${targetPages.length} Page${targetPages.length === 1 ? '' : 's'}`;
+    if (formatEl) formatEl.textContent = `${format.toUpperCase()} @ ${scale}x (${scale === 1 ? '150' : scale === 2 ? '300' : '450'} DPI)`;
+    if (counterEl) counterEl.textContent = `${targetPages.length} / ${numPages} Selected`;
+    if (hintEl && numPages > 0) {
+      hintEl.textContent = `Extracted ${numPages} pages · Ready for instant export or studio editing`;
+    }
+
+    const hasPages = targetPages.length > 0;
+    const btnZip = document.getElementById('btn-pdf-download-zip');
+    const btnSingle = document.getElementById('btn-pdf-download-single');
+    const btnStudio = document.getElementById('btn-pdf-open-studio');
+
+    if (btnZip) btnZip.disabled = !hasPages;
+    if (btnSingle) btnSingle.disabled = !hasPages;
+    if (btnStudio) {
+      btnStudio.disabled = pages.length === 0;
+      btnStudio.textContent = `✎ Open Page 1 in Studio Editor`;
+    }
+  }
+
   window.downloadPdfExtractedZip = async function () {
     const targetPages = getTargetExportPages();
     if (!targetPages.length) {
@@ -18327,6 +18358,41 @@ document.addEventListener('DOMContentLoaded', () => {
   })();
 
   // Check for pending incoming file uploaded from a dedicated tool landing page
+  function routePendingLandingFile(file, fileName) {
+    const lowerName = (fileName || file.name || '').toLowerCase();
+    setTimeout(() => {
+      if (activeTool === 'upscale' && typeof window.handleWebUpscaleFile === 'function') {
+        window.handleWebUpscaleFile({ target: { files: [file] } });
+      } else if (activeTool === 'batch-edit' && typeof window.handleBatchFilesSelect === 'function') {
+        window.handleBatchFilesSelect({ target: { files: [file] } });
+      } else if (activeTool === 'batch-convert' && typeof window.handleBatchConvertFilesSelect === 'function') {
+        window.handleBatchConvertFilesSelect({ target: { files: [file] } });
+      } else if (activeTool === 'batch-pdf' && typeof window.handleBatchPdfFilesSelect === 'function') {
+        window.handleBatchPdfFilesSelect({ target: { files: [file] } });
+      } else if (file.type === 'application/pdf' || lowerName.endsWith('.pdf')) {
+        if (window.handlePdfMergeFiles && activeTool === 'doc-merge-pdf') {
+          window.handlePdfMergeFiles([file]);
+        } else if (window.handlePdfSplitFile && activeTool === 'doc-split-pdf') {
+          window.handlePdfSplitFile(file);
+        } else if (window.handlePdfCompressFile && activeTool === 'doc-compress-pdf') {
+          window.handlePdfCompressFile(file);
+        } else if (window.handlePdfRotateFile && activeTool === 'doc-rotate-pdf') {
+          window.handlePdfRotateFile(file);
+        } else if (window.handlePdfDeleteFile && activeTool === 'doc-delete-pdf') {
+          window.handlePdfDeleteFile(file);
+        } else if (window.handlePdfFileUpload) {
+          window.handlePdfFileUpload(file);
+        }
+      } else if (activeTool === 'convert-svg' || file.type === 'image/svg+xml' || lowerName.endsWith('.svg')) {
+        if (typeof window.handleSvgFileSelect === 'function') {
+          window.handleSvgFileSelect({ target: { files: [file] } });
+        }
+      } else {
+        handleImageFile(file).catch(() => {});
+      }
+    }, 120);
+  }
+
   try {
     const pendingData = sessionStorage.getItem('pixkit_pending_file_data');
     const pendingName = sessionStorage.getItem('pixkit_pending_file_name');
@@ -18340,39 +18406,31 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(res => res.blob())
         .then(blob => {
           const file = new File([blob], pendingName, { type: pendingType || blob.type });
-          setTimeout(() => {
-            if (activeTool === 'upscale' && typeof window.handleWebUpscaleFile === 'function') {
-              window.handleWebUpscaleFile({ target: { files: [file] } });
-            } else if (activeTool === 'batch-edit' && typeof window.handleBatchFilesSelect === 'function') {
-              window.handleBatchFilesSelect({ target: { files: [file] } });
-            } else if (activeTool === 'batch-convert' && typeof window.handleBatchConvertFilesSelect === 'function') {
-              window.handleBatchConvertFilesSelect({ target: { files: [file] } });
-            } else if (activeTool === 'batch-pdf' && typeof window.handleBatchPdfFilesSelect === 'function') {
-              window.handleBatchPdfFilesSelect({ target: { files: [file] } });
-            } else if (file.type === 'application/pdf' || pendingName.toLowerCase().endsWith('.pdf')) {
-              if (window.handlePdfMergeFiles && activeTool === 'doc-merge-pdf') {
-                window.handlePdfMergeFiles([file]);
-              } else if (window.handlePdfSplitFile && activeTool === 'doc-split-pdf') {
-                window.handlePdfSplitFile(file);
-              } else if (window.handlePdfCompressFile && activeTool === 'doc-compress-pdf') {
-                window.handlePdfCompressFile(file);
-              } else if (window.handlePdfRotateFile && activeTool === 'doc-rotate-pdf') {
-                window.handlePdfRotateFile(file);
-              } else if (window.handlePdfDeleteFile && activeTool === 'doc-delete-pdf') {
-                window.handlePdfDeleteFile(file);
-              } else if (window.handlePdfFileUpload) {
-                window.handlePdfFileUpload(file);
-              }
-            } else if (activeTool === 'convert-svg' || file.type === 'image/svg+xml' || pendingName.toLowerCase().endsWith('.svg')) {
-              if (typeof window.handleSvgFileSelect === 'function') {
-                window.handleSvgFileSelect({ target: { files: [file] } });
-              }
-            } else {
-              handleImageFile(file);
-            }
-          }, 120);
+          routePendingLandingFile(file, pendingName);
         })
         .catch(err => console.warn('Could not restore landing page file:', err));
+    } else if (window.indexedDB) {
+      const req = indexedDB.open('pixkit_pending_transfer', 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('pending')) {
+          req.result.createObjectStore('pending');
+        }
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('pending')) return;
+        const tx = db.transaction('pending', 'readwrite');
+        const store = tx.objectStore('pending');
+        const getReq = store.get('file');
+        getReq.onsuccess = () => {
+          const rec = getReq.result;
+          if (rec && rec.blob && rec.name) {
+            store.delete('file');
+            const file = new File([rec.blob], rec.name, { type: rec.type || rec.blob.type });
+            routePendingLandingFile(file, rec.name);
+          }
+        };
+      };
     }
   } catch (_) { }
 
