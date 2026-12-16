@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Geist:wght@100..900&family=Inter:wght@100..900&family=Manrope:wght@200..800&family=Plus+Jakarta+Sans:wght@200..800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Geist:wght@100..900&family=Inter:wght@100..900&family=Manrope:wght@200..800&family=Plus+Jakarta+Sans:wght@200..800&family=Sora:wght@300..700&family=Unbounded:wght@400..800&display=swap');
 
 :root {
   --ink: #22241F;
@@ -30,8 +30,8 @@
   --shadow-card: 0 8px 24px rgba(35, 35, 26, 0.045);
   --shadow-float: 0 12px 38px rgba(23, 25, 15, 0.09);
 
-  --font-display: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Unbounded', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Sora', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --transition-fast: 160ms cubic-bezier(0.16, 1, 0.3, 1);
   --transition-normal: 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -802,7 +802,7 @@ body.leaderboard-active .floating-dock-wrapper {
 
 .cat-feature-card {
   background: var(--white);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: var(--radius-xl);
   padding: 24px;
   text-align: left;
@@ -818,11 +818,11 @@ body.leaderboard-active .floating-dock-wrapper {
 .cat-feature-card:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow-card);
-  border-color: var(--line-strong);
+  border-color: transparent;
 }
 
 .cat-feature-card.highlight {
-  border-color: var(--accent-lime-border);
+  border-color: transparent;
   background: var(--white);
 }
 
@@ -1047,6 +1047,54 @@ body.leaderboard-active .floating-dock-wrapper {
   }
   .app-banner-btn {
     justify-content: center;
+  }
+}
+
+.pixkit-apps-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.pixkit-apps-grid .pixkit-app-banner {
+  margin-top: 0;
+  margin-bottom: 0;
+  height: 100%;
+  padding: 16px 18px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 14px;
+  box-sizing: border-box;
+}
+
+.pixkit-apps-grid .app-banner-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pixkit-apps-grid .app-banner-btn {
+  justify-content: center;
+}
+
+body.pixkit-desktop .pk-desktop-download-card {
+  display: none !important;
+}
+
+body.pixkit-desktop .pixkit-apps-grid {
+  grid-template-columns: 1fr;
+}
+
+body.pixkit-desktop .pixkit-apps-grid .pixkit-app-banner {
+  flex-direction: row;
+  align-items: center;
+}
+
+@media (max-width: 860px) {
+  .pixkit-apps-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -11389,4 +11437,36 @@ html.is-theme-transitioning .recent-active-session-banner {
     mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     mask-composite: exclude;
   }
+}
+
+/* Localhost Preview: Unbounded (Bold Titles) + Sora (Non-Bold Secondary / Subtitles) */
+html, body, button, input, select, textarea, p, a, li, td, th, label {
+  font-family: 'Sora', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+}
+h1, h2, h3, h4, h5, h6, h1 *, h2 *, h3 *, .brand, .brand *, .brand-text, .hero-title, .hero-title *, .tool-title, .sectionTitle {
+  font-family: 'Unbounded', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  font-weight: 700 !important;
+}
+.hero h1,
+#hero-kinetic-title {
+  font-size: clamp(26px, 3.1vw, 39px) !important;
+  line-height: 1.16 !important;
+  letter-spacing: -0.04em !important;
+  font-weight: 600 !important;
+}
+.hero h1 *,
+#hero-kinetic-title * {
+  font-weight: 600 !important;
+}
+@media (min-width: 768px) {
+  .kinetic-line {
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+  }
+}
+p, small, .subtitle, .hero-sub, .toolDesc, .desc, .muted {
+  font-weight: 400 !important;
+}
+code, pre, kbd, .mono, [style*="JetBrains Mono"], [style*="monospace"] {
+  font-family: 'JetBrains Mono', 'SF Mono', Monaco, Menlo, Consolas, monospace !important;
 }

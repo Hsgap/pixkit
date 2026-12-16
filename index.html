@@ -141,7 +141,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Manrope:wght@200..800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Manrope:wght@200..800&family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@300..700&family=Unbounded:wght@400..800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <style>
     :root {
@@ -1178,6 +1178,41 @@
       }
       .app-banner-btn {
         justify-content: center;
+      }
+    }
+
+    .pixkit-apps-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 30px;
+    }
+
+    .pixkit-apps-grid .pixkit-app-banner {
+      margin-bottom: 0;
+      height: 100%;
+      padding: 16px 18px;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 14px;
+      box-sizing: border-box;
+    }
+
+    .pixkit-apps-grid .app-banner-actions {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .pixkit-apps-grid .app-banner-btn {
+      justify-content: center;
+    }
+
+    @media (max-width: 860px) {
+      .pixkit-apps-grid {
+        grid-template-columns: 1fr;
       }
     }
 
@@ -2410,31 +2445,57 @@
 
       </div>
 
-      <!-- PixKit on Mobile Header & Banner -->
+      <!-- PixKit Apps (Desktop & Mobile) Side-by-Side Grid -->
       <div style="margin-top: 40px; margin-bottom: 12px; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); font-family: 'JetBrains Mono', monospace;">
-        PixKit on Mobile
+        PixKit Apps
       </div>
-      <div class="pixkit-app-banner">
-        <div class="app-banner-left">
-          <img src="favicon.svg" alt="PixKit Android" class="app-banner-icon" width="42" height="42" />
-          <div class="app-banner-meta">
-            <div class="app-banner-title-row">
-              <span class="app-banner-name">PixKit for Android</span>
-              <span class="app-banner-tag">Beta</span>
+      <div class="pixkit-apps-grid">
+        <div class="pixkit-app-banner">
+          <div class="app-banner-left">
+            <img src="favicon.svg" alt="PixKit Desktop Studio" class="app-banner-icon" width="42" height="42" />
+            <div class="app-banner-meta">
+              <div class="app-banner-title-row">
+                <span class="app-banner-name">PixKit Desktop Studio</span>
+                <span class="app-banner-tag">macOS</span>
+              </div>
+              <span class="app-banner-sub">Native offline desktop app &bull; Apple Silicon (M1&ndash;M4)</span>
             </div>
-            <span class="app-banner-sub">Download PixKit on mobile &bull; Closed Testing</span>
+          </div>
+
+          <div class="app-banner-actions">
+            <a href="https://github.com/Hsgap/pixkit/releases/tag/desktop-v1.0.0" target="_blank" rel="noopener" class="app-banner-btn btn-group" title="View v1.0.0 Release Notes &amp; First-Launch Instructions">
+              <span>v1.0.0 &bull; 64 MB</span>
+              <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 11px;"></i>
+            </a>
+            <a href="https://github.com/Hsgap/pixkit/releases/download/desktop-v1.0.0/PixKit-Desktop-Studio-1.0.0-macOS-arm64.dmg" target="_blank" rel="noopener" class="app-banner-btn btn-play" title="Download PixKit Desktop Studio for macOS (.dmg)">
+              <i class="fa-brands fa-apple" style="font-size: 14px;"></i>
+              <span>Download for Mac</span>
+            </a>
           </div>
         </div>
 
-        <div class="app-banner-actions">
-          <a href="https://groups.google.com/g/pixkit-studio-testers" target="_blank" rel="noopener" class="app-banner-btn btn-group" title="Step 1: Join Google Group to authorize testing access">
-            <span>1. Join Group</span>
-            <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 11px;"></i>
-          </a>
-          <a href="https://play.google.com/apps/testing/com.pixkit.studio" target="_blank" rel="noopener" class="app-banner-btn btn-play" title="Step 2: Install from Google Play">
-            <i class="fa-brands fa-google-play"></i>
-            <span>Google Play</span>
-          </a>
+        <div class="pixkit-app-banner">
+          <div class="app-banner-left">
+            <img src="favicon.svg" alt="PixKit Android" class="app-banner-icon" width="42" height="42" />
+            <div class="app-banner-meta">
+              <div class="app-banner-title-row">
+                <span class="app-banner-name">PixKit for Android</span>
+                <span class="app-banner-tag">Beta</span>
+              </div>
+              <span class="app-banner-sub">Download PixKit on mobile &bull; Closed Testing</span>
+            </div>
+          </div>
+
+          <div class="app-banner-actions">
+            <a href="https://groups.google.com/g/pixkit-studio-testers" target="_blank" rel="noopener" class="app-banner-btn btn-group" title="Step 1: Join Google Group to authorize testing access">
+              <span>1. Join Group</span>
+              <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 11px;"></i>
+            </a>
+            <a href="https://play.google.com/apps/testing/com.pixkit.studio" target="_blank" rel="noopener" class="app-banner-btn btn-play" title="Step 2: Install from Google Play">
+              <i class="fa-brands fa-google-play"></i>
+              <span>Google Play</span>
+            </a>
+          </div>
         </div>
       </div>
 
@@ -2813,6 +2874,21 @@
       background: #1b1e16;
       color: #d1d4c8;
       border-color: #3d4230;
+    }
+
+    /* Localhost Preview: Unbounded (Bold Titles) + Sora (Non-Bold Secondary / Subtitles) */
+    html, body, button, input, select, textarea, p, a, li, td, th, label {
+      font-family: 'Sora', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    }
+    h1, h2, h3, h4, h5, h6, h1 *, h2 *, h3 *, .brand, .brand *, .brand-text, .hero-title, .hero-title *, .tool-title, .sectionTitle {
+      font-family: 'Unbounded', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+      font-weight: 700 !important;
+    }
+    p, small, .subtitle, .hero-sub, .toolDesc, .desc, .muted {
+      font-weight: 400 !important;
+    }
+    code, pre, kbd, .mono, [style*="JetBrains Mono"], [style*="monospace"] {
+      font-family: 'JetBrains Mono', 'SF Mono', Monaco, Menlo, Consolas, monospace !important;
     }
   </style>
 
@@ -4095,5 +4171,6 @@
       }, 300);
     })();
   </script>
+  <script src="js/pixkit-i18n.js?v=20261210"></script>
 </body>
 </html>

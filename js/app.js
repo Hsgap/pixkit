@@ -1657,6 +1657,8 @@ document.addEventListener('DOMContentLoaded', () => {
       initBatchEditStage();
     } else if (toolId === 'upscale') {
       if (window.initWebUpscaleStage) window.initWebUpscaleStage();
+    } else if (toolId === 'video-upscale') {
+      if (window.initVideoUpscaleStage) window.initVideoUpscaleStage();
     } else if (toolId === 'convert-format') {
       initConvertFormatStage();
     } else if (toolId === 'convert-heic') {
@@ -2169,6 +2171,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (event) {
       event.preventDefault();
       event.stopPropagation();
+    }
+    // Upscaled videos can't be resumed in the image editor — download instead.
+    if (/\.(mp4|m4v|mov|webm)$/i.test(name)) {
+      window.downloadRecentFileItem(name, event);
+      return;
     }
     const isPdf = name.toLowerCase().endsWith('.pdf');
     if (!isPdf && (isCurrent || (engine.filename === name && hasUserAddedImage && !engine.isSampleArtwork))) {
@@ -3888,6 +3895,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const isBatchDoc = fileCat === 'batch' || file.operation === 'batch' || (file.originTool && file.originTool.startsWith('batch-'));
         const isPdfDoc = !isBatchDoc && (fileCat === 'pdf' || (file.name && file.name.toLowerCase().endsWith('.pdf')));
         const isConvertDoc = !isBatchDoc && isFileInCat(file, 'convert');
+        const isVideoDoc = fileCat === 'video' || (file.type && file.type.startsWith('video/')) || /\.(mp4|m4v|mov|webm)$/i.test(file.name || '');
         const opLabels = {
           'merge': 'Merged',
           'split': 'Split',
@@ -3906,7 +3914,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const opBadge = file.operation ? (opLabels[file.operation] || file.operation.toUpperCase()) : (isBatchDoc ? 'Batch' : (isPdfDoc ? 'Document' : (isConvertDoc ? 'Converted' : 'Edit')));
         const resStr = isPdfDoc ? 'PDF Document' : (file.width && file.height ? `${file.width} × ${file.height} px` : '');
         const metaStr = resStr ? `${resStr} · ${sizeStr}` : sizeStr;
-        const canResume = top10GlobalNames.has(file.name);
+        const canResume = !isVideoDoc && top10GlobalNames.has(file.name);
         const hasSources = Array.isArray(file.sourceFiles) && file.sourceFiles.length > 0;
         const batchThumbs = isBatchDoc && hasSources ? file.sourceFiles.map(s => s.thumbUrl).filter(Boolean).slice(0, 4) : [];
         const actionClass = canResume && hasSources ? 'has-three-actions' : (hasSources ? 'has-two-actions' : '');
@@ -3920,23 +3928,25 @@ document.addEventListener('DOMContentLoaded', () => {
                   <i class="fa-solid fa-file-pdf"></i>
                   <span>PDF</span>
                 </div>
+              ` : (isVideoDoc ? `
+                <div class="recent-card-icon-tile"><i class="fa-solid fa-film"></i></div>
               ` : `
                 <div class="recent-card-icon-tile"><i class="fa-regular fa-image"></i></div>
-              `));
+              `)));
 
         html += `
-          <div class="recent-file-card ${canResume ? '' : 'no-resume'}" style="--card-index: ${index};" onclick="${canResume && !isBatchDoc ? `openRecentFromPage('${escapeDockHtml(file.name)}', false, event)` : `downloadRecentFileItem('${escapeDockHtml(file.name)}', event)`}">
+          <div class="recent-file-card ${canResume ? '' : 'no-resume'}" style="--card-index: ${index};" onclick="${canResume && !isBatchDoc && !isVideoDoc ? `openRecentFromPage('${escapeDockHtml(file.name)}', false, event)` : `downloadRecentFileItem('${escapeDockHtml(file.name)}', event)`}">
             <div class="recent-card-top">
               <div class="recent-card-badges">
                 <span class="recent-fmt-badge ${isPdfDoc ? 'recent-fmt-badge-pdf' : (isConvertDoc ? 'recent-fmt-badge-convert' : '')}">${fmtLabel}</span>
-                <span class="recent-cat-badge ${isPdfDoc ? 'recent-cat-badge-pdf' : (isConvertDoc ? 'recent-cat-badge-convert' : '')}">${isBatchDoc && isUpscaleDoc ? 'Batch Upscale' : (isPdfDoc ? opBadge : (isConvertDoc ? opBadge : (isUpscaleDoc ? 'Upscaled' : 'Edit')))}</span>
+                <span class="recent-cat-badge ${isPdfDoc ? 'recent-cat-badge-pdf' : (isConvertDoc ? 'recent-cat-badge-convert' : '')}">${isVideoDoc ? 'Video Upscaled' : (isBatchDoc && isUpscaleDoc ? 'Batch Upscale' : (isPdfDoc ? opBadge : (isConvertDoc ? opBadge : (isUpscaleDoc ? 'Upscaled' : 'Edit'))))}</span>
                 ${hasSources ? `
                   <button type="button" class="recent-sources-chip ${isConvertDoc && !isPdfDoc ? 'recent-sources-chip-convert' : ''}" onclick="openPdfSourcesModal('${escapeDockHtml(file.name)}', event)" title="Click to view all ${file.sourceFiles.length} file${file.sourceFiles.length > 1 ? 's' : ''}">
                     <i class="fa-solid fa-layer-group"></i> <span>${file.sourceFiles.length} ${isUpscaleDoc ? (file.sourceFiles.length > 1 ? 'Photos' : 'Original') : `Source${file.sourceFiles.length > 1 ? 's' : ''}`}</span>
                   </button>
                 ` : ''}
                 <span class="recent-time-ago">${timeStr}</span>
-                ${!canResume ? '<span class="recent-cat-badge" style="background:var(--soft); color:var(--muted); font-size:9.5px; border:1px solid var(--line);" title="Older file archived to optimize browser memory">Download Only</span>' : ''}
+                ${!canResume && !isVideoDoc ? '<span class="recent-cat-badge" style="background:var(--soft); color:var(--muted); font-size:9.5px; border:1px solid var(--line);" title="Older file archived to optimize browser memory">Download Only</span>' : ''}
               </div>
               <button class="recent-card-delete-btn" onclick="deleteRecentFileItem('${escapeDockHtml(file.name)}', event)" title="Remove from recents" aria-label="Remove ${escapeDockHtml(file.name)} from history">✕</button>
             </div>
@@ -3948,7 +3958,11 @@ document.addEventListener('DOMContentLoaded', () => {
               </div>
             </div>
             <div class="recent-card-actions ${isUpscaleDoc ? ((isBatchDoc || canResume) && hasSources ? 'has-three-actions' : (hasSources ? 'has-two-actions' : '')) : actionClass}">
-              ${isUpscaleDoc ? `
+              ${isVideoDoc ? `
+                <button type="button" class="recent-action-btn btn-download" onclick="downloadRecentFileItem('${escapeDockHtml(file.name)}', event)" title="Download upscaled video (MP4)">
+                  <i class="fa-solid fa-download"></i> <span>Download MP4</span>
+                </button>
+              ` : isUpscaleDoc ? `
                 ${isBatchDoc && hasSources ? `
                   <button type="button" class="recent-action-btn btn-resume" onclick="downloadAllSourceItemsZip('${escapeDockHtml(file.name)}', event)" title="Download original photos (ZIP)">
                     <i class="fa-solid fa-download"></i> <span>Original</span>
@@ -10340,7 +10354,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (warningText) {
         const curFormat = engine.getFormatLabel() || 'Unknown';
         const curFile = engine.filename || 'sample image';
-        warningText.innerHTML = `The currently loaded file is <strong>${curFormat}</strong> (<em>${curFile}</em>). This tool is specifically built to convert Apple iPhone <strong>.HEIC / .HEIF</strong> photos. Please choose or upload a valid <strong>.HEIC</strong> photo to use this converter.`;
+        const t = (s) => (window.PixKitI18n && window.PixKitI18n.t) ? window.PixKitI18n.t(s) : s;
+        warningText.innerHTML = `${t('The currently loaded file is')} <strong>${curFormat}</strong> (<em>${curFile}</em>). ${t('This tool is specifically built to convert Apple iPhone .HEIC / .HEIF photos. Please choose or upload a valid .HEIC photo to use this converter.')}`;
       }
       updateHeicButtonStates(false);
     }
@@ -10597,7 +10612,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (warningText) {
         const curFormat = engine.getFormatLabel() || 'Raster Image';
         const curFile = engine.filename || 'sample photo';
-        warningText.innerHTML = `The currently loaded file is <strong>${curFormat}</strong> (<em>${curFile}</em>). This tool requires a scalable vector <strong>.SVG</strong> file to rasterize. Please select a valid SVG file or use the demo vector to proceed.`;
+        const t = (s) => (window.PixKitI18n && window.PixKitI18n.t) ? window.PixKitI18n.t(s) : s;
+        warningText.innerHTML = `${t('The currently loaded file is')} <strong>${curFormat}</strong> (<em>${curFile}</em>). ${t('This tool requires a scalable vector .SVG file to rasterize. Please select a valid SVG file or use the demo vector to proceed.')}`;
       }
       updateSvgButtonStates(false);
 
@@ -18678,7 +18694,10 @@ document.addEventListener('DOMContentLoaded', () => {
       '.controls-panel',
       '.leaderboard-collection-card',
       '.leaderboard-empty-state',
-      '.leaderboard-join-card'
+      '.leaderboard-join-card',
+      '.pk-home-preview',
+      '.pk-wf-card',
+      '.pk-home-recent-card'
     ].join(', ');
 
     const PROXIMITY = 64;

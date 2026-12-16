@@ -330,31 +330,56 @@
           </div>
         </div>
 
-        <!-- Android App Testing Banner Section -->
-        <div class="studio-mobile-banner-section" style="margin-top: 40px;">
-          <div class="eyebrow" style="margin-bottom: 12px;">PixKit on Mobile</div>
-          <!-- Compact PixKit Android App Banner -->
-          <div class="pixkit-app-banner" style="margin-top: 0;">
-            <div class="app-banner-left">
-              <img src="favicon.svg" alt="PixKit Android" class="app-banner-icon" width="40" height="40" />
-              <div class="app-banner-meta">
-                <div class="app-banner-title-row">
-                  <span class="app-banner-name">PixKit for Android</span>
-                  <span class="app-banner-tag">Beta</span>
+        <!-- PixKit Apps (Desktop & Mobile) Side-by-Side Bento Grid -->
+        <div class="studio-mobile-banner-section" style="margin-top: 36px;">
+          <div class="eyebrow" style="margin-bottom: 12px;">PixKit Apps</div>
+          <div class="pixkit-apps-grid">
+            <div class="pixkit-app-banner pk-desktop-download-card">
+              <div class="app-banner-left">
+                <img src="favicon.svg" alt="PixKit Desktop Studio" class="app-banner-icon" width="40" height="40" />
+                <div class="app-banner-meta">
+                  <div class="app-banner-title-row">
+                    <span class="app-banner-name">PixKit Desktop Studio</span>
+                    <span class="app-banner-tag">macOS</span>
+                  </div>
+                  <span class="app-banner-sub">Offline native app &bull; Apple Silicon (M1&ndash;M4)</span>
                 </div>
-                <span class="app-banner-sub">Download PixKit on mobile &bull; Closed Testing</span>
+              </div>
+
+              <div class="app-banner-actions">
+                <a href="https://github.com/Hsgap/pixkit/releases/tag/desktop-v1.0.0" target="_blank" rel="noopener" class="app-banner-btn btn-group" title="View v1.0.0 Release Notes &amp; First-Launch Instructions">
+                  <span>v1.0.0 &bull; 64 MB</span>
+                  <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 11px;"></i>
+                </a>
+                <a href="https://github.com/Hsgap/pixkit/releases/download/desktop-v1.0.0/PixKit-Desktop-Studio-1.0.0-macOS-arm64.dmg" target="_blank" rel="noopener" class="app-banner-btn btn-play" title="Download PixKit Desktop Studio for macOS (.dmg)">
+                  <i class="fa-brands fa-apple" style="font-size: 14px;"></i>
+                  <span>Download for Mac</span>
+                </a>
               </div>
             </div>
 
-            <div class="app-banner-actions">
-              <a href="https://groups.google.com/g/pixkit-studio-testers" target="_blank" rel="noopener" class="app-banner-btn btn-group" title="Step 1: Join Google Group to authorize testing access">
-                <span>1. Join Group</span>
-                <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 11px;"></i>
-              </a>
-              <a href="https://play.google.com/apps/testing/com.pixkit.studio" target="_blank" rel="noopener" class="app-banner-btn btn-play" title="Step 2: Install from Google Play">
-                <i class="fa-brands fa-google-play"></i>
-                <span>Google Play</span>
-              </a>
+            <div class="pixkit-app-banner">
+              <div class="app-banner-left">
+                <img src="favicon.svg" alt="PixKit Android" class="app-banner-icon" width="40" height="40" />
+                <div class="app-banner-meta">
+                  <div class="app-banner-title-row">
+                    <span class="app-banner-name">PixKit for Android</span>
+                    <span class="app-banner-tag">Beta</span>
+                  </div>
+                  <span class="app-banner-sub">Download PixKit on mobile &bull; Closed Testing</span>
+                </div>
+              </div>
+
+              <div class="app-banner-actions">
+                <a href="https://groups.google.com/g/pixkit-studio-testers" target="_blank" rel="noopener" class="app-banner-btn btn-group" title="Step 1: Join Google Group to authorize testing access">
+                  <span>1. Join Group</span>
+                  <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 11px;"></i>
+                </a>
+                <a href="https://play.google.com/apps/testing/com.pixkit.studio" target="_blank" rel="noopener" class="app-banner-btn btn-play" title="Step 2: Install from Google Play">
+                  <i class="fa-brands fa-google-play"></i>
+                  <span>Google Play</span>
+                </a>
+              </div>
             </div>
           </div>
         </div>
@@ -586,6 +611,25 @@
             </div>
             <div class="tool-row-right">
               <span class="tool-tag">WebGPU · Offline</span>
+              <div class="tool-arrow">→</div>
+            </div>
+          </div>
+
+          <!-- 12. AI Video Upscaler (Localhost / Testing Only) -->
+          <div class="tool-row-card dev-only-tool" id="tool-card-video-upscale" onclick="openToolWorkspace('video-upscale')">
+            <div class="tool-row-left">
+              <div class="tool-icon-box">🎞</div>
+              <div class="tool-row-info">
+                <div class="tool-row-header">
+                  <strong>AI Video Upscaler</strong>
+                  <span class="tool-number-badge">12</span>
+                  <span class="tool-tag" style="background:rgba(215,243,106,0.18); color:var(--ink); font-size:10px; padding:2px 7px; border-radius:10px; margin-left:6px; font-weight:700;">Beta</span>
+                </div>
+                <p>Real-time WebGPU shader + AI super-resolution via WebCodecs, on-device with audio passthrough</p>
+              </div>
+            </div>
+            <div class="tool-row-right">
+              <span class="tool-tag">WebCodecs · WebGPU</span>
               <div class="tool-arrow">→</div>
             </div>
           </div>
@@ -1094,6 +1138,32 @@
                       Dark
                     </button>
                   </div>
+                </div>
+              </div>
+
+              <div class="settings-row" style="margin-top: 12px; padding-top: 12px;">
+                <div class="settings-row-label">
+                  <strong>App Language</strong>
+                  <div class="settings-help">Choose interface language</div>
+                </div>
+                <div class="settings-row-action">
+                  <select id="webLangSelect" onchange="window.PixKitI18n && window.PixKitI18n.setLanguage(this.value)" aria-label="App Language" style="height:36px;border-radius:10px;border:1px solid var(--line,#e2e4dc);background:var(--soft,#f3f4ed);color:var(--ink,#22241f);padding:0 12px;font-size:12.5px;font-weight:600;cursor:pointer;outline:none;">
+                    <option value="en">English</option>
+                    <option value="fr">Français</option>
+                    <option value="es">Español</option>
+                    <option value="de">Deutsch</option>
+                    <option value="pt">Português</option>
+                    <option value="hi">हिन्दी</option>
+                    <option value="id">Bahasa Indonesia</option>
+                    <option value="ja">日本語</option>
+                    <option value="ko">한국어</option>
+                    <option value="zh">简体中文</option>
+                    <option value="ar">العربية</option>
+                    <option value="it">Italiano</option>
+                    <option value="ru">Русский</option>
+                    <option value="tr">Türkçe</option>
+                    <option value="vi">Tiếng Việt</option>
+                  </select>
                 </div>
               </div>
 
@@ -1869,6 +1939,176 @@
             <button id="web-upscale-cancel-btn" class="btn-secondary" style="display:none;margin-top:8px;width:100%;" onclick="cancelWebUpscale()">Cancel Upscaling</button>
             <button id="web-upscale-download-btn" class="btn-primary" style="display:none;margin-top:8px;" onclick="downloadWebUpscaled()">↓ Download Upscaled File</button>
             <button id="web-upscale-apply-btn" class="btn-secondary" style="display:none;margin-top:8px;width:100%;" onclick="applyWebUpscaledToStudio()">✓ Apply &amp; Keep in Studio</button>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- TOOL 12: AI VIDEO UPSCALER (WebCodecs + WebGPU, Localhost Only) -->
+      <!-- ============================================================== -->
+      <section class="view" id="tool-video-upscale-view">
+        <style>
+          #tool-video-upscale-view .stage-viewport{min-height:560px}
+          #tool-video-upscale-view .batch-stage-glass-hud{display:flex}
+          #video-upscale-stage{display:none;position:absolute;inset:0;padding:62px 20px 46px;box-sizing:border-box;align-items:center;justify-content:center}
+          #video-upscale-media{position:relative;max-width:100%;max-height:100%;border-radius:12px;overflow:hidden;background:#0c0d0a;box-shadow:0 12px 32px rgba(0,0,0,0.22)}
+          #video-upscale-video{display:block;max-width:100%;max-height:calc(100vh - 320px);width:auto;height:auto;object-fit:contain;pointer-events:none;background:#000}
+          #video-upscale-after-wrap{position:absolute;inset:0;overflow:hidden;clip-path:inset(0 0 0 50%);pointer-events:none}
+          #video-upscale-canvas{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+          #video-upscale-divider{position:absolute;top:0;bottom:0;left:50%;width:2px;background:var(--lime);box-shadow:0 0 10px rgba(0,0,0,0.55);display:block;pointer-events:auto;cursor:ew-resize;z-index:8}
+          #video-upscale-divider .video-slider-knob{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;background:var(--lime);color:#15170d;font-weight:800;font-size:13px;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,0.4)}
+          #tool-video-upscale-view .video-tag{position:absolute;top:10px;padding:4px 10px;border-radius:999px;background:rgba(15,16,12,0.8);color:#fff;font-size:11px;font-weight:700;pointer-events:none;z-index:7}
+          #tool-video-upscale-view .video-tag.before{left:10px}
+          #tool-video-upscale-view .video-tag.after{right:10px;background:rgba(15,16,12,0.85);border:1px solid rgba(215,243,106,0.5);color:var(--lime)}
+          #tool-video-upscale-view .video-model-list{display:flex;flex-direction:column;gap:8px;margin-bottom:4px}
+          #tool-video-upscale-view .video-model-card{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+          #tool-video-upscale-view .video-model-card:hover{border-color:var(--accent-lime-border)}
+          #tool-video-upscale-view .video-model-card.active{border-color:var(--accent-olive);background:var(--lime-tint)}
+          #tool-video-upscale-view .video-model-card strong{display:block;font-size:13px;font-weight:700;line-height:1.25;color:inherit}
+          #tool-video-upscale-view .video-model-card small{display:block;font-size:11px;opacity:0.72;margin-top:1px;line-height:1.25;color:inherit}
+          #tool-video-upscale-view .video-model-size{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,0.07);color:var(--muted);white-space:nowrap}
+          [data-theme="dark"] #tool-video-upscale-view .video-model-size{background:rgba(255,255,255,0.09);color:var(--muted)}
+          #tool-video-upscale-view #video-upscale-progress-wrap{background:var(--soft);border:1px solid var(--line);color:var(--ink)}
+          #tool-video-upscale-view #video-upscale-progress-pct{color:var(--accent-olive)}
+          [data-theme="dark"] #tool-video-upscale-view #video-upscale-progress-pct{color:var(--lime)}
+          #tool-video-upscale-view .video-capability-note{display:none;padding:11px 13px;margin-bottom:14px;border-radius:12px;border:1px solid #e3b7b7;background:rgba(217,83,79,0.10);color:#b23b38;font-size:12px;line-height:1.45}
+          #tool-video-upscale-view .video-notice{display:none;padding:10px 12px;margin-bottom:12px;border-radius:10px;border:1px solid var(--accent-lime-border);background:var(--lime-tint);color:var(--ink);font-size:12px;line-height:1.4}
+        </style>
+        <div class="page-title">
+          <div>
+            <div class="eyebrow">Tool 12 · Edit Suite (Localhost Beta)</div>
+            <h1>AI Video Upscaler</h1>
+            <p>Upscale video on-device with a real-time WebGPU shader or AI super-resolution — private, no uploads.</p>
+          </div>
+          <button class="back-btn" onclick="showView('edit')">← Back to Edit Tools</button>
+        </div>
+
+        <div class="workspace-layout">
+          <div class="stage-container">
+            <div class="stage-viewport" id="video-upscale-viewport">
+              <div class="batch-stage-glass-hud" id="video-upscale-glass-hud">
+                <div class="batch-hud-left">
+                  <div class="batch-glass-pill" id="video-upscale-viewing-tag">— × — px</div>
+                </div>
+                <div class="batch-hud-right">
+                  <button type="button" class="batch-glass-btn" id="video-upscale-play-btn" onclick="toggleVideoPlayback()" title="Play / Pause">⏯</button>
+                  <button type="button" class="batch-glass-btn" id="video-upscale-hud-download-btn" style="display:none;" onclick="downloadVideoUpscaled()" title="Download Upscaled Video">↓ Save</button>
+                  <button type="button" class="batch-glass-btn batch-glass-btn-danger" id="video-upscale-exit-btn" onclick="exitVideoUpscale()" title="Close &amp; Clear Video">✕</button>
+                </div>
+              </div>
+
+              <div class="batch-empty-dropzone" id="video-upscale-empty-state" onclick="document.getElementById('video-upscale-file-input').click()" ondragover="event.preventDefault();this.style.borderColor='#88ad1e'" ondragleave="this.style.borderColor=''" ondrop="handleVideoUpscaleDrop(event)">
+                <div class="batch-dropzone-icon">🎞</div>
+                <h3 style="margin:0 0 6px 0;font-size:19px;font-weight:700;color:var(--ink);">Drop a video here to upscale</h3>
+                <p style="margin:0 0 22px 0;font-size:13.5px;color:var(--muted);max-width:470px;">
+                  MP4 or MOV — upscaled fully on your device. Audio is kept. Short clips give the best AI results.
+                </p>
+                <div class="batch-dropzone-actions" onclick="event.stopPropagation()">
+                  <button type="button" class="btn-primary" style="width:auto;min-width:220px;padding:12px 24px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;" onclick="document.getElementById('video-upscale-file-input').click()">
+                    <span>📁 Select Video</span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="video-upscale-stage">
+                <div id="video-upscale-media">
+                  <video id="video-upscale-video" playsinline muted loop></video>
+                  <div id="video-upscale-after-wrap">
+                    <canvas id="video-upscale-canvas"></canvas>
+                  </div>
+                  <div id="video-upscale-divider"><div class="video-slider-knob">↔</div></div>
+                  <span class="video-tag before">ORIGINAL</span>
+                  <span class="video-tag after" id="video-upscale-tag-after">UPSCALED</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="settings-panel">
+            <div class="video-capability-note" id="video-upscale-capability-note"></div>
+
+            <h3>Upscale Tier</h3>
+            <p class="sub">Shader Fast = instant sharpened upscale. AI Quality = adds real detail (slower).</p>
+            <div class="segmented-control" style="margin-bottom:14px;">
+              <button class="segment-btn video-tier-btn active" onclick="setVideoTier('shader', this)">⚡ Shader Fast</button>
+              <button class="segment-btn video-tier-btn" onclick="setVideoTier('ai', this)">✦ AI Quality</button>
+            </div>
+
+            <h3>Upscale Factor</h3>
+            <p class="sub">Choose target resolution multiplier.</p>
+            <div class="segmented-control" style="margin-bottom:14px;">
+              <button class="segment-btn video-scale-btn active" onclick="setVideoScale(2, this)">2×</button>
+              <button class="segment-btn video-scale-btn" onclick="setVideoScale(3, this)">3×</button>
+              <button class="segment-btn video-scale-btn" onclick="setVideoScale(4, this)">4×</button>
+            </div>
+
+            <div class="summary-stat-box" style="margin-bottom:16px;">
+              <div class="stat-detail-line">
+                <span>Estimated Output:</span>
+                <strong id="video-upscale-est-dims">—</strong>
+              </div>
+              <div class="stat-detail-line" style="margin-top:4px;">
+                <span>Source:</span>
+                <strong id="video-upscale-source-meta">—</strong>
+              </div>
+            </div>
+
+            <div id="video-upscale-ai-options" style="display:none;">
+              <h3 style="margin:0 0 2px 0;">AI Model</h3>
+              <p class="sub">Choose enhancement style.</p>
+              <div class="video-model-list">
+                <div role="button" tabindex="0" class="video-model-card active video-model-btn" onclick="setVideoModel('realesr-anime', this)">
+                  <div>
+                    <strong>RealESR-Anime Video v3</strong>
+                    <small>Temporally stable · anime &amp; 2D</small>
+                  </div>
+                  <span class="video-model-size">~2.5 MB</span>
+                </div>
+                <div role="button" tabindex="0" class="video-model-card video-model-btn" onclick="setVideoModel('realesrgan-x4plus', this)">
+                  <div>
+                    <strong>RealESRGAN Photo x4plus</strong>
+                    <small>Max detail · live footage</small>
+                  </div>
+                  <span class="video-model-size">~67 MB</span>
+                </div>
+              </div>
+              <button id="video-upscale-ai-preview-btn" class="btn-secondary" style="display:none;margin-bottom:14px;width:100%;" onclick="previewVideoAIFrame()">◎ Preview AI on Current Frame</button>
+            </div>
+
+            <h3>Processing</h3>
+            <div class="segmented-control" style="margin-bottom:14px;">
+              <button class="segment-btn video-backend-btn active" onclick="setVideoBackend(true, this)">⚡ GPU</button>
+              <button class="segment-btn video-backend-btn" onclick="setVideoBackend(false, this)">⚙ CPU</button>
+            </div>
+
+            <h3>Keep Original Audio</h3>
+            <div class="segmented-control" style="margin-bottom:14px;">
+              <button class="segment-btn video-audio-btn active" onclick="setVideoAudio(true, this)">On · Copy</button>
+              <button class="segment-btn video-audio-btn" onclick="setVideoAudio(false, this)">Off · Silent</button>
+            </div>
+
+            <div id="video-upscale-progress-wrap" style="display:none;margin-bottom:14px;padding:10px 12px;border-radius:10px;">
+              <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:6px;">
+                <span id="video-upscale-progress-text">Starting…</span>
+                <span id="video-upscale-progress-pct">0%</span>
+              </div>
+              <div style="width:100%;height:6px;border-radius:999px;background:rgba(0,0,0,0.14);overflow:hidden;">
+                <div id="video-upscale-progress-bar" style="width:0%;height:100%;background:#98bf27;transition:width 0.15s ease;"></div>
+              </div>
+              <div style="display:flex;justify-content:flex-end;font-size:11px;font-weight:700;margin-top:7px;opacity:0.85;font-variant-numeric:tabular-nums;">
+                <span id="video-upscale-eta"></span>
+              </div>
+            </div>
+
+            <div class="video-notice" id="video-upscale-notice"></div>
+
+            <div class="divider"></div>
+
+            <button id="video-upscale-run-btn" class="btn-primary" onclick="runVideoUpscale()">✦ Upscale Video</button>
+            <button id="video-upscale-cancel-btn" class="btn-secondary" style="display:none;margin-top:8px;width:100%;" onclick="cancelVideoUpscale()">Cancel Upscaling</button>
+            <button id="video-upscale-download-btn" class="btn-primary" style="display:none;margin-top:8px;" onclick="downloadVideoUpscaled()">↓ Download MP4</button>
+            <input id="video-upscale-file-input" type="file" accept="video/*" hidden onchange="handleVideoUpscaleFile(this)">
+            <p class="sub" style="margin-top:12px;font-size:11px;opacity:0.7;">Runs 100% on-device. AI tier processes frame-by-frame — keep clips short for best speed.</p>
           </aside>
         </div>
       </section>
@@ -3590,17 +3830,17 @@
             <p class="sub">Convert Apple iPhone & iPad HEIC/HEIF photos to universal high-quality JPG or PNG.</p>
 
             <!-- Format Status / Warning Banner -->
-            <div id="heic-format-alert" class="alert-banner-danger" style="display:none;">
-              <div style="display:flex; align-items:flex-start; gap:8px;">
-                <span style="font-size:16px; line-height:1.2;">⚠️</span>
-                <div>
+            <div id="heic-format-alert" class="alert-banner-danger" style="display:none; box-sizing:border-box; max-width:100%; overflow:hidden;">
+              <div style="display:flex; align-items:flex-start; gap:8px; min-width:0; width:100%;">
+                <span style="font-size:16px; line-height:1.2; flex-shrink:0;">⚠️</span>
+                <div style="min-width:0; flex:1; overflow-wrap:anywhere; word-break:break-word;">
                   <strong style="display:block; font-size:13px; margin-bottom:2px;">Incorrect Format Detected</strong>
-                  <span id="heic-warning-text" style="font-size:11.5px; line-height:1.45;">
+                  <span id="heic-warning-text" style="display:block; font-size:11.5px; line-height:1.45; overflow-wrap:anywhere; word-break:break-word;">
                     The currently loaded file is not an Apple HEIC photo. Please choose a <strong>.heic</strong> or <strong>.heif</strong> file to use this converter.
                   </span>
                 </div>
               </div>
-              <label class="btn-primary" style="margin-top:4px; width:100%; text-align:center; cursor:pointer; background:#dc2626; border-color:#dc2626; color:#fff; display:flex; justify-content:center; align-items:center; gap:8px; padding:8px 12px; font-size:12px;">
+              <label class="btn-primary" style="margin-top:4px; width:100%; box-sizing:border-box; text-align:center; cursor:pointer; background:#dc2626; border-color:#dc2626; color:#fff; display:flex; justify-content:center; align-items:center; gap:8px; padding:8px 12px; font-size:12px;">
                 <span>📱</span> Select .HEIC / .HEIF Photo
                 <input type="file" accept=".heic,.heif,image/heic,image/heif" onchange="handleHeicFileSelect(event)" hidden>
               </label>
@@ -3739,18 +3979,18 @@
             <p class="sub">Rasterize scalable vector SVG graphics into ultra-sharp high-resolution PNG with alpha transparency.</p>
 
             <!-- Format Status / Red Warning Banner -->
-            <div id="svg-format-alert" class="alert-banner-danger" style="display:none;">
-              <div style="display:flex; align-items:flex-start; gap:8px;">
-                <span style="font-size:16px; line-height:1.2;">⚠️</span>
-                <div>
+            <div id="svg-format-alert" class="alert-banner-danger" style="display:none; box-sizing:border-box; max-width:100%; overflow:hidden;">
+              <div style="display:flex; align-items:flex-start; gap:8px; min-width:0; width:100%;">
+                <span style="font-size:16px; line-height:1.2; flex-shrink:0;">⚠️</span>
+                <div style="min-width:0; flex:1; overflow-wrap:anywhere; word-break:break-word;">
                   <strong style="display:block; font-size:13px; margin-bottom:2px;">Incorrect Format Detected</strong>
-                  <span id="svg-warning-text" style="font-size:11.5px; line-height:1.45;">
+                  <span id="svg-warning-text" style="display:block; font-size:11.5px; line-height:1.45; overflow-wrap:anywhere; word-break:break-word;">
                     The currently loaded file is not a vector SVG file. Please choose or upload an <strong>.svg</strong> file to use this rasterizer.
                   </span>
                 </div>
               </div>
-              <div style="display:flex; gap:8px; margin-top:4px;">
-                <label class="btn-primary" style="flex:1; text-align:center; cursor:pointer; background:#dc2626; border-color:#dc2626; color:#fff; display:flex; justify-content:center; align-items:center; gap:8px; padding:8px 12px; font-size:12px;">
+              <div style="display:flex; gap:8px; margin-top:4px; flex-wrap:wrap;">
+                <label class="btn-primary" style="flex:1 1 auto; text-align:center; cursor:pointer; background:#dc2626; border-color:#dc2626; color:#fff; display:flex; justify-content:center; align-items:center; gap:6px; padding:8px 12px; font-size:12px; white-space:nowrap;">
                   <span>⬡</span> Select .SVG Vector
                   <input type="file" accept=".svg,image/svg+xml" onchange="handleSvgFileSelect(event)" hidden>
                 </label>
@@ -6774,11 +7014,13 @@
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <!-- PixKit Remote Connector to admin.pixkit.site -->
+  <script src="js/pixkit-i18n.js?v=20261210_3"></script>
   <script src="js/pixkit-remote.js?v=2.0"></script>
   <script src="js/engine.js?v=2.6"></script>
   <script src="js/app.js?v=8.58"></script>
   <script src="js/upscaler-onnx.js?v=1.1"></script>
   <script src="js/upscaler-ui.js?v=1.1"></script>
+  <script src="js/video-upscaler.js?v=1.0"></script>
   <script src="js/support.js?v=8.19"></script>
   <script src="js/leaderboard.js"></script>
 </body>
