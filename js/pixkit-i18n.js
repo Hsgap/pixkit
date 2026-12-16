@@ -3339,7 +3339,8 @@
       ru: 'Мы можем периодически обновлять эту Политику, публикуя новую дату здесь. Наше главное обещание — ноль загрузок на сервер и 100% локальная приватность — никогда не изменится.',
       tr: 'Bu Gizlilik Politikasını zaman zaman güncelleyebiliriz. Tüm değişiklikler güncel tarihle burada yayımlanır. Temel sözümüz — sunucuya sıfır dosya yükleme ve %100 yerel gizlilik — asla değişmeyecektir.',
       vi: 'Chúng tôi có thể cập nhật Chính sách này định kỳ và đăng kèm ngày cập nhật mới tại đây. Cam kết cốt lõi — không tải tệp lên máy chủ và 100% riêng tư cục bộ — sẽ không bao giờ thay đổi.'
-    }
+    },
+    'Recent Files': { fr: 'Fichiers récents', es: 'Archivos recientes', de: 'Zuletzt verwendet', pt: 'Arquivos recentes', hi: 'हाल की फ़ाइलें', id: 'File Terbaru', ja: '最近のファイル', ko: '최근 파일', zh: '最近文件', ar: 'الملفات الأخيرة', it: 'File recenti', ru: 'Недавние файлы', tr: 'Son Dosyalar', vi: 'Tệp gần đây' }
   };
 
   const DICT_LOWER = {};
