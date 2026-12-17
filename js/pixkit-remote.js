@@ -50,6 +50,9 @@
     _eventSource: null,
 
     detectPlatform: function () {
+      if (window.__TAURI__ || document.documentElement.classList.contains('pixkit-desktop')) {
+        return 'pc';
+      }
       if (window.Capacitor) {
         return 'mobile';
       }
@@ -59,6 +62,12 @@
     init: async function (options = {}) {
       this.platform = options.platform || this.detectPlatform();
       this.appVersion = options.appVersion || window.PIXKIT_APP_VERSION || '1.0.2';
+      if (this.platform === 'pc' && window.__TAURI__ && window.__TAURI__.app && typeof window.__TAURI__.app.getVersion === 'function') {
+        try {
+          const v = await window.__TAURI__.app.getVersion();
+          if (v) this.appVersion = v;
+        } catch (_) {}
+      }
       this.configUrl = options.configUrl || DEFAULT_CONFIG_URL;
 
       this.injectStyles();
@@ -384,6 +393,8 @@
         'upscale': { cat: 'editTools', key: 'upscale', name: 'AI Image Upscaler' },
         'ai-upscale': { cat: 'editTools', key: 'upscale', name: 'AI Image Upscaler' },
         'upscaler': { cat: 'editTools', key: 'upscale', name: 'AI Image Upscaler' },
+        'video-upscale': { cat: 'editTools', key: 'videoUpscale', name: 'AI Video Upscaler' },
+        'video-upscaler': { cat: 'editTools', key: 'videoUpscale', name: 'AI Video Upscaler' },
         'draw': { cat: 'editTools', key: 'drawShapes', name: 'Draw & Shapes' },
         'drawshapes': { cat: 'editTools', key: 'drawShapes', name: 'Draw & Shapes' },
         'draw-shapes': { cat: 'editTools', key: 'drawShapes', name: 'Draw & Shapes' },
