@@ -3379,7 +3379,7 @@
 
   const DICT_LOWER = {};
   Object.keys(DICT).forEach((k) => {
-    const norm = k.replace(/\s+/g, ' ').trim().toLowerCase();
+    const norm = k.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
     if (!DICT_LOWER[norm]) DICT_LOWER[norm] = DICT[k];
   });
 
@@ -3453,7 +3453,7 @@
 
   function lookupEntry(text) {
     if (DICT[text]) return DICT[text];
-    const norm = text.replace(/\s+/g, ' ').trim().toLowerCase();
+    const norm = text.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
     return DICT_LOWER[norm] || null;
   }
 
