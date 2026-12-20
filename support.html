@@ -1955,7 +1955,7 @@
         <!-- Payment Gateways: Side-by-Side 2-Column Grid (PayPal & Razorpay) -->
         <div class="payment-gateways-grid" id="paymentGatewaysGrid">
           <!-- Left: PayPal Global Checkout (USD only) -->
-          <div class="gateway-card" id="gateway-card-paypal">
+          <div class="gateway-card is-highlighted" id="gateway-card-paypal">
             <div class="gateway-card-head">
               <span style="font-size: 12.5px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 6px;">
                 <i class="fa-solid fa-shield-halved" style="color: var(--accent-green);"></i>
@@ -1981,14 +1981,14 @@
             </div>
           </div>
 
-          <!-- Right: Razorpay Checkout (Matched 2-Button + Footer Layout) -->
-          <div class="gateway-card" id="gateway-card-razorpay">
+          <!-- Right: Razorpay Checkout (INR only) -->
+          <div class="gateway-card is-disabled" id="gateway-card-razorpay">
             <div class="gateway-card-head">
               <span style="font-size: 12.5px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 6px;">
                 <i class="fa-solid fa-shield-halved" style="color: var(--accent-green);"></i>
                 <span>Razorpay Checkout</span>
               </span>
-              <span class="gateway-card-tag">UPI &bull; Cards</span>
+              <span class="gateway-card-tag" id="razorpayCurrencyBadge">INR Only</span>
             </div>
 
             <div>
@@ -2008,8 +2008,8 @@
               <p style="font-size: 11px; color: var(--muted); text-align: center; margin: 10px 0 0;">
                 <span>Powered by</span> <strong class="razorpay-wordmark" style="font-size: 12px; font-weight: 800;">Razorpay</strong>
               </p>
-              <p style="font-size: 11px; color: var(--muted); text-align: center; margin: 8px 0 0;">
-                <span>Supports UPI, QR, RuPay, NetBanking &amp; Global Cards</span>
+              <p id="razorpayGatewayHint" style="font-size: 11px; color: var(--muted); text-align: center; margin: 8px 0 0;">
+                Switch to INR to use Razorpay
               </p>
             </div>
           </div>
@@ -2469,17 +2469,27 @@
       const razorpayCard = document.getElementById('gateway-card-razorpay');
       const paypalBadge = document.getElementById('paypalCurrencyBadge');
       const paypalHint = document.getElementById('paypalGatewayHint');
+      const razorpayBadge = document.getElementById('razorpayCurrencyBadge');
+      const razorpayHint = document.getElementById('razorpayGatewayHint');
       if (paypalCard && razorpayCard) {
         if (activeCurrency === 'INR') {
           paypalCard.classList.add('is-disabled');
+          paypalCard.classList.remove('is-highlighted');
+          razorpayCard.classList.remove('is-disabled');
           razorpayCard.classList.add('is-highlighted');
           if (paypalBadge) paypalBadge.textContent = 'USD Only';
           if (paypalHint) paypalHint.textContent = 'Switch to USD to use PayPal';
+          if (razorpayBadge) razorpayBadge.textContent = 'INR';
+          if (razorpayHint) razorpayHint.textContent = 'Supports UPI, QR, RuPay, NetBanking & Global Cards';
         } else {
           paypalCard.classList.remove('is-disabled');
+          paypalCard.classList.add('is-highlighted');
+          razorpayCard.classList.add('is-disabled');
           razorpayCard.classList.remove('is-highlighted');
           if (paypalBadge) paypalBadge.textContent = 'USD';
           if (paypalHint) paypalHint.textContent = 'PayPal & International Cards';
+          if (razorpayBadge) razorpayBadge.textContent = 'INR Only';
+          if (razorpayHint) razorpayHint.textContent = 'Switch to INR to use Razorpay';
         }
       }
 
