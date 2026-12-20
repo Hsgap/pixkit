@@ -53,13 +53,51 @@
     localStorage.removeItem('pixkit_leaderboard_supporters_v1');
   } catch (_) {}
 
-  // Exchange rate normalization to USD for universal ranking
+  // Exchange rate normalization to USD for universal ranking (live 24h cached + fallback)
+  const FX_CACHE_KEY = 'pixkit_fx_rates_v1';
+  const FX_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+  let liveRates = { INR: 85, EUR: 0.92, GBP: 0.78 };
+
+  (function initExchangeRates() {
+    try {
+      const cached = localStorage.getItem(FX_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && parsed.rates && parsed.rates.INR) {
+          liveRates = Object.assign({}, liveRates, parsed.rates);
+          if (parsed.ts && (Date.now() - parsed.ts) < FX_CACHE_TTL_MS) return;
+        }
+      }
+    } catch (_) {}
+
+    if (typeof fetch !== 'function') return;
+    fetch('https://open.er-api.com/v6/latest/USD')
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        if (!data || !data.rates || !data.rates.INR) return;
+        liveRates = Object.assign({}, liveRates, {
+          INR: data.rates.INR,
+          EUR: data.rates.EUR || liveRates.EUR,
+          GBP: data.rates.GBP || liveRates.GBP
+        });
+        try {
+          localStorage.setItem(FX_CACHE_KEY, JSON.stringify({ ts: Date.now(), rates: liveRates }));
+        } catch (_) {}
+        if (typeof renderLeaderboardView === 'function') renderLeaderboardView();
+      })
+      .catch(() => {});
+  })();
+
   function toUSD(amount, currency) {
     const num = Number(amount) || 0;
-    if (currency === 'INR') return num / 85;
-    if (currency === 'EUR') return num / 0.92;
-    if (currency === 'GBP') return num / 0.78;
-    return num;
+    if (!currency || currency === 'USD') return num;
+    const rate = liveRates[currency];
+    return rate ? num / rate : num;
+  }
+
+  function getTierBadge(amount, currency) {
+    const usd = toUSD(amount, currency);
+    return usd >= 50 ? 'Patron' : (usd >= 15 ? 'Backer' : 'Supporter');
   }
 
   // Retrieve actual supporters list from localStorage (Starts empty: 0 mockups)
@@ -104,7 +142,7 @@
       currency: currency,
       note: note,
       timestamp: Date.now(),
-      badge: amount >= 50 ? 'Patron' : (amount >= 15 ? 'Backer' : 'Supporter'),
+      badge: getTierBadge(amount, currency),
       verified: true,
       hidden: isHidden
     };
@@ -311,7 +349,7 @@
             <div class="supporter-info-col">
               <div class="supporter-name-row">
                 <span class="supporter-display-name">${escapeHTML(item.name)}</span>
-                ${item.badge ? `<span class="supporter-tier-tag">${escapeHTML(item.badge)}</span>` : ''}
+                ${`<span class="supporter-tier-tag">${escapeHTML(getTierBadge(item.amount, item.currency))}</span>`}
               </div>
               ${item.note ? `<p class="supporter-note-quote">“${escapeHTML(item.note)}”</p>` : ''}
             </div>
