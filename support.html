@@ -34,6 +34,7 @@
 
   <!-- Official PayPal Smart Payment Buttons SDK (Live Client ID) -->
   <script src="https://www.paypal.com/sdk/js?client-id=BAAOMqYlvmLQAMen31eOSzZ0bEUYhYh_6QBuvsT01MCFP3HlPru2MBZ1x4p9ZoaoqddWSRUUM0NELH8Dh0&currency=USD" data-sdk-integration-source="button-factory"></script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 
   <style>
     /* ==========================================================================
@@ -556,6 +557,145 @@
       transform: translateY(-2px);
     }
 
+    .checkout-hero-btn.razorpay {
+      background: #072654 !important;
+      color: #FFFFFF !important;
+      border: 1px solid rgba(7, 38, 84, 0.25);
+      box-shadow: none !important;
+      border-radius: 6px;
+      padding: 0 18px;
+      font-size: 14px;
+      font-weight: 800;
+      width: 100%;
+      justify-content: center;
+      gap: 8px;
+      height: 45px;
+    }
+
+    .checkout-hero-btn.razorpay:hover {
+      background: #0B3574 !important;
+      color: #FFFFFF !important;
+      transform: translateY(-1px);
+      box-shadow: none !important;
+    }
+
+    .checkout-hero-btn.razorpay-card {
+      background: #2C2E2F !important;
+      color: #FFFFFF !important;
+      border: none;
+      box-shadow: none !important;
+      border-radius: 6px;
+      padding: 0 18px;
+      font-size: 14px;
+      font-weight: 600;
+      width: 100%;
+      justify-content: center;
+      gap: 10px;
+      height: 45px;
+    }
+
+    .checkout-hero-btn.razorpay-card:hover {
+      background: #3A3D3F !important;
+      color: #FFFFFF !important;
+      transform: translateY(-1px);
+      box-shadow: none !important;
+    }
+
+    .razorpay-wordmark {
+      color: #072654;
+      font-style: italic;
+    }
+
+    html.dark .razorpay-wordmark {
+      color: #60A5FA;
+    }
+
+    .currency-switch-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--stage);
+      border: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+
+    .currency-switch-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 7px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .currency-switch-btn.active {
+      background: var(--tp-lime, #D7F36A);
+      color: #121310;
+      box-shadow: 0 2px 8px rgba(215, 243, 106, 0.3);
+    }
+
+    .payment-gateways-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+      align-items: stretch;
+    }
+
+    .gateway-card {
+      background: var(--stage);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 12px;
+      transition: opacity 0.25s ease, filter 0.25s ease, border-color 0.2s ease;
+    }
+
+    .gateway-card.is-highlighted {
+      border-color: rgba(215, 243, 106, 0.65);
+    }
+
+    .gateway-card.is-disabled {
+      opacity: 0.42;
+      filter: grayscale(1);
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .gateway-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .gateway-card-tag {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(128, 128, 128, 0.14);
+      color: var(--muted);
+    }
+
+    @media (max-width: 760px) {
+      .payment-gateways-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     /* Card Details Form */
     .card-checkout-form {
       display: flex;
@@ -598,20 +738,6 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 12px;
-    }
-
-    .checkout-hero-btn.razorpay {
-      background: #0C2340;
-      color: #FFFFFF;
-      box-shadow: 0 6px 20px rgba(12, 35, 64, 0.3);
-      position: relative;
-    }
-
-    .checkout-hero-btn.razorpay:hover {
-      background: #0284C7;
-      color: #FFFFFF;
-      transform: translateY(-2px);
-      box-shadow: 0 8px 25px rgba(2, 132, 199, 0.35);
     }
 
     /* Celebration Screen */
@@ -1753,10 +1879,14 @@
       <!-- Main Interactive Contribution Center -->
       <div class="support-card-main" id="supportInteractiveCard">
         
-        <div class="support-card-header">
+        <div class="support-card-header" style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
           <div class="support-card-title-wrap">
-            <h2>Select a Contribution (USD)</h2>
+            <h2><span>Select a Contribution</span> <span id="pageCurrencyHeading">(USD)</span></h2>
             <p>Every dollar helps cover domain hosting, high-speed CDN bandwidth, and continuous private development.</p>
+          </div>
+          <div class="currency-switch-pill" role="group" aria-label="Currency selector">
+            <button type="button" class="currency-switch-btn active" id="btnCurrUSD" onclick="setPageCurrency('USD')">$ USD</button>
+            <button type="button" class="currency-switch-btn" id="btnCurrINR" onclick="setPageCurrency('INR')">₹ INR</button>
           </div>
         </div>
 
@@ -1766,7 +1896,7 @@
           <!-- Tier 1 -->
           <div class="tier-option-card" onclick="selectPageAmount(3, this)">
             <span class="tier-icon"><i class="fa-solid fa-mug-hot"></i></span>
-            <div class="tier-amount" data-base="3">$3</div>
+            <div class="tier-amount" data-base="3" data-inr="199">$3</div>
             <div class="tier-name">Fuel a Coffee</div>
             <div class="tier-desc">A friendly gesture of appreciation that fuels late-night coding.</div>
           </div>
@@ -1775,7 +1905,7 @@
           <div class="tier-option-card active" onclick="selectPageAmount(5, this)">
             <span class="tier-popular-tag">Popular</span>
             <span class="tier-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
-            <div class="tier-amount" data-base="5">$5</div>
+            <div class="tier-amount" data-base="5" data-inr="399">$5</div>
             <div class="tier-name">Supporter</div>
             <div class="tier-desc">Covers global edge CDN distribution and domain fees for days.</div>
           </div>
@@ -1783,7 +1913,7 @@
           <!-- Tier 3 -->
           <div class="tier-option-card" onclick="selectPageAmount(15, this)">
             <span class="tier-icon"><i class="fa-solid fa-rocket"></i></span>
-            <div class="tier-amount" data-base="15">$15</div>
+            <div class="tier-amount" data-base="15" data-inr="999">$15</div>
             <div class="tier-name">Studio Patron</div>
             <div class="tier-desc">Directly sponsors new WebAssembly PDF and graphics algorithms.</div>
           </div>
@@ -1822,33 +1952,66 @@
           </div>
         </div>
 
-        <!-- Payment Gateway: PayPal & Cards (Global Stack) -->
-        <div class="gateway-panel active" id="gateway-panel-paypal" style="margin-top: 14px;">
-          <div style="background: var(--stage); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-            <span style="font-size: 12.5px; font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: 6px;">
-              <i class="fa-solid fa-shield-halved" style="color: var(--accent-green);"></i> Secure Global Checkout
-            </span>
-            <span style="display: flex; gap: 8px; font-size: 18px; color: var(--muted); align-items: center;">
-              <i class="fa-brands fa-paypal" style="color: #0079c1;"></i>
-              <i class="fa-brands fa-cc-visa"></i>
-              <i class="fa-brands fa-cc-mastercard"></i>
-              <i class="fa-brands fa-cc-amex"></i>
-              <i class="fa-brands fa-apple-pay"></i>
-            </span>
+        <!-- Payment Gateways: Side-by-Side 2-Column Grid (PayPal & Razorpay) -->
+        <div class="payment-gateways-grid" id="paymentGatewaysGrid">
+          <!-- Left: PayPal Global Checkout (USD only) -->
+          <div class="gateway-card" id="gateway-card-paypal">
+            <div class="gateway-card-head">
+              <span style="font-size: 12.5px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 6px;">
+                <i class="fa-solid fa-shield-halved" style="color: var(--accent-green);"></i>
+                <span>Secure Global Checkout</span>
+              </span>
+              <span class="gateway-card-tag" id="paypalCurrencyBadge">USD</span>
+            </div>
+
+            <div>
+              <!-- Official PayPal Smart Buttons Container -->
+              <div id="paypal-smart-button-container" style="min-height: 96px; width: 100%;"></div>
+
+              <!-- Fallback direct link (if JS SDK is blocked by browser adblocker) -->
+              <div id="paypal-fallback-container" style="display: none; margin-top: 8px;">
+                <a href="https://www.paypal.com/ncp/payment/XE3XE7KZABNUY" target="_blank" rel="noopener noreferrer" class="checkout-hero-btn paypal" style="text-decoration: none; display: flex;">
+                  <i class="fa-brands fa-paypal" style="font-size: 18px;"></i>
+                  <span>Pay with PayPal Portal <strong id="paypalDynamicBtnAmt">($5.00)</strong></span>
+                </a>
+              </div>
+              <p id="paypalGatewayHint" style="font-size: 11px; color: var(--muted); text-align: center; margin: 8px 0 0;">
+                PayPal &amp; International Cards
+              </p>
+            </div>
           </div>
 
-          <!-- Official PayPal Smart Buttons Container (Vertical Stack: PayPal + Debit/Credit Card) -->
-          <div id="paypal-smart-button-container" style="min-height: 96px; width: 100%;"></div>
+          <!-- Right: Razorpay Checkout (Matched 2-Button + Footer Layout) -->
+          <div class="gateway-card" id="gateway-card-razorpay">
+            <div class="gateway-card-head">
+              <span style="font-size: 12.5px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 6px;">
+                <i class="fa-solid fa-shield-halved" style="color: var(--accent-green);"></i>
+                <span>Razorpay Checkout</span>
+              </span>
+              <span class="gateway-card-tag">UPI &bull; Cards</span>
+            </div>
 
-          <!-- Fallback direct link (if JS SDK is blocked by browser adblocker) -->
-          <div id="paypal-fallback-container" style="display: none; margin-top: 10px;">
-            <a href="https://www.paypal.com/ncp/payment/XE3XE7KZABNUY" target="_blank" rel="noopener noreferrer" class="checkout-hero-btn paypal" style="text-decoration: none; display: flex;">
-              <i class="fa-brands fa-paypal" style="font-size: 20px;"></i>
-              <span>Pay with PayPal Portal <strong id="paypalDynamicBtnAmt">($5.00)</strong></span>
-            </a>
-            <p style="font-size: 11.5px; color: var(--muted); text-align: center; margin-top: 6px;">
-              Direct PayPal hosted page. Once completed, your supporter badge will be recorded.
-            </p>
+            <div>
+              <div style="display: flex; flex-direction: column; gap: 10px;">
+                <button type="button" onclick="openRazorpayCheckout()" class="checkout-hero-btn razorpay" style="display: flex;" aria-label="Pay with Razorpay">
+                  <svg width="94" height="20" viewBox="0 0 116 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M13.6 2.5L9.9 16.1H5.6L9.3 2.5H13.6Z" fill="#FFFFFF"/>
+                    <path d="M7.8 9.2L3.1 21.5H0L5.2 9.2H7.8Z" fill="#3395FF"/>
+                    <text x="19" y="17.5" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, 'DM Sans', sans-serif" font-size="16" font-weight="800" font-style="italic" letter-spacing="-0.4">Razorpay</text>
+                  </svg>
+                </button>
+                <button type="button" onclick="openRazorpayCheckout('card')" class="checkout-hero-btn razorpay-card" style="display: flex;" aria-label="Debit or Credit Card">
+                  <i class="fa-regular fa-credit-card" style="font-size: 16px;"></i>
+                  <span>Debit or Credit Card</span>
+                </button>
+              </div>
+              <p style="font-size: 11px; color: var(--muted); text-align: center; margin: 10px 0 0;">
+                <span>Powered by</span> <strong class="razorpay-wordmark" style="font-size: 12px; font-weight: 800;">Razorpay</strong>
+              </p>
+              <p style="font-size: 11px; color: var(--muted); text-align: center; margin: 8px 0 0;">
+                <span>Supports UPI, QR, RuPay, NetBanking &amp; Global Cards</span>
+              </p>
+            </div>
           </div>
         </div>
 
@@ -2226,10 +2389,102 @@
       }
     };
 
-    // Currency and Tier Configuration (USD only)
-    const activeCurrency = 'USD';
-    const currencySymbol = '$';
+    // Razorpay In-Page Checkout Configuration
+    const RAZORPAY_KEY_ID = 'rzp_live_UEDcw2om4xK4WZ';
+
+    function openRazorpayCheckout(preferredMethod) {
+      const amt = getCheckoutAmount();
+      const note = document.getElementById('pageNoteInput')?.value.trim() || '';
+      const optIn = document.getElementById('pageLeaderboardOptIn')?.checked ?? true;
+      const customName = document.getElementById('pageSupporterName')?.value.trim() || '';
+      const finalName = optIn ? (customName || 'Anonymous PixKit Supporter') : 'Anonymous';
+
+      if (RAZORPAY_KEY_ID && typeof window.Razorpay === 'function') {
+        const rzpOptions = {
+          key: RAZORPAY_KEY_ID,
+          amount: Math.round(amt * 100),
+          currency: activeCurrency,
+          name: 'PixKit',
+          description: 'Support PixKit Studio',
+          image: 'https://pixkit.site/icons/icon-512.png',
+          notes: { supporter_name: finalName, message: note },
+          theme: { color: '#121310' },
+          handler: function (response) {
+            if (typeof completeCelebration === 'function') {
+              completeCelebration(
+                'Razorpay (' + activeCurrency + ')',
+                amt,
+                note,
+                response && response.razorpay_payment_id ? response.razorpay_payment_id : ''
+              );
+            }
+          }
+        };
+        if (preferredMethod) {
+          rzpOptions.prefill = { method: preferredMethod };
+        }
+        const rzp = new window.Razorpay(rzpOptions);
+        rzp.open();
+        return;
+      }
+
+      // Fallback until RAZORPAY_KEY_ID is set
+      window.open('https://razorpay.me/@pixkit', '_blank', 'noopener,noreferrer');
+    }
+
+    // Currency and Tier Configuration (USD & INR)
+    let activeCurrency = 'USD';
+    let currencySymbol = '$';
     let selectedAmount = 5;
+
+    function setPageCurrency(curr) {
+      activeCurrency = curr === 'INR' ? 'INR' : 'USD';
+      currencySymbol = activeCurrency === 'INR' ? '₹' : '$';
+
+      const btnUsd = document.getElementById('btnCurrUSD');
+      const btnInr = document.getElementById('btnCurrINR');
+      if (btnUsd) btnUsd.classList.toggle('active', activeCurrency === 'USD');
+      if (btnInr) btnInr.classList.toggle('active', activeCurrency === 'INR');
+
+      const heading = document.getElementById('pageCurrencyHeading');
+      if (heading) heading.textContent = `(${activeCurrency})`;
+
+      document.querySelectorAll('.tier-option-card .tier-amount[data-base]').forEach(el => {
+        const val = activeCurrency === 'INR' ? el.getAttribute('data-inr') : el.getAttribute('data-base');
+        el.textContent = `${currencySymbol}${val}`;
+      });
+
+      const customSym = document.getElementById('pageCustomSymbol');
+      const customLbl = document.getElementById('pageCustomCurrencyLabel');
+      const customInp = document.getElementById('pageCustomInput');
+      if (customSym) customSym.textContent = currencySymbol;
+      if (customLbl) customLbl.textContent = activeCurrency;
+      if (customInp) {
+        customInp.placeholder = activeCurrency === 'INR'
+          ? 'Enter amount in INR (e.g. 500)'
+          : 'Enter amount in USD (e.g. 25)';
+      }
+
+      const paypalCard = document.getElementById('gateway-card-paypal');
+      const razorpayCard = document.getElementById('gateway-card-razorpay');
+      const paypalBadge = document.getElementById('paypalCurrencyBadge');
+      const paypalHint = document.getElementById('paypalGatewayHint');
+      if (paypalCard && razorpayCard) {
+        if (activeCurrency === 'INR') {
+          paypalCard.classList.add('is-disabled');
+          razorpayCard.classList.add('is-highlighted');
+          if (paypalBadge) paypalBadge.textContent = 'USD Only';
+          if (paypalHint) paypalHint.textContent = 'Switch to USD to use PayPal';
+        } else {
+          paypalCard.classList.remove('is-disabled');
+          razorpayCard.classList.remove('is-highlighted');
+          if (paypalBadge) paypalBadge.textContent = 'USD';
+          if (paypalHint) paypalHint.textContent = 'PayPal & International Cards';
+        }
+      }
+
+      updateCheckoutAmounts();
+    }
 
     function selectPageAmount(amt, card) {
       selectedAmount = amt;
@@ -2256,32 +2511,28 @@
     }
 
     function updateCheckoutAmounts() {
-      let amt;
-      const activeCard = document.querySelector('.tier-option-card.active');
-      if (activeCard && activeCard.querySelector('.tier-amount')?.getAttribute('data-base')) {
-        amt = Number(activeCard.querySelector('.tier-amount').getAttribute('data-base'));
-      } else if (selectedAmount === 'custom' || selectedAmount <= 0) {
-        amt = parseFloat(document.getElementById('pageCustomInput')?.value) || 5;
-      } else {
-        amt = selectedAmount;
-      }
-
-      const formatted = `$${amt}`;
+      const amt = getCheckoutAmount();
+      const formatted = `${currencySymbol}${amt}`;
       const paypalBtn = document.getElementById('paypalDynamicBtnAmt');
       if (paypalBtn) paypalBtn.textContent = `(${formatted})`;
+      const rzpBtn = document.getElementById('razorpayDynamicBtnAmt');
+      if (rzpBtn) rzpBtn.textContent = `(${formatted})`;
     }
 
     function getCheckoutAmount() {
       let amt;
       const activeCard = document.querySelector('.tier-option-card.active');
-      if (activeCard && activeCard.querySelector('.tier-amount')?.getAttribute('data-base')) {
-        amt = Number(activeCard.querySelector('.tier-amount').getAttribute('data-base'));
+      const amtEl = activeCard ? activeCard.querySelector('.tier-amount') : null;
+      if (amtEl && amtEl.getAttribute('data-base')) {
+        amt = Number(activeCurrency === 'INR' ? amtEl.getAttribute('data-inr') : amtEl.getAttribute('data-base'));
       } else if (selectedAmount === 'custom' || selectedAmount <= 0) {
-        amt = parseFloat(document.getElementById('pageCustomInput')?.value) || 5;
+        const defVal = activeCurrency === 'INR' ? 399 : 5;
+        amt = parseFloat(document.getElementById('pageCustomInput')?.value) || defVal;
       } else {
         amt = selectedAmount;
       }
-      return (typeof amt === 'number' && amt > 0) ? amt : 5;
+      const fallback = activeCurrency === 'INR' ? 399 : 5;
+      return (typeof amt === 'number' && amt > 0) ? amt : fallback;
     }
 
     let paypalButtonsRendered = false;
@@ -2381,6 +2632,8 @@
       if (optinBox) optinBox.style.display = 'none';
       const tabsNav = document.querySelector('.gateways-tabs-nav');
       if (tabsNav) tabsNav.style.display = 'none';
+      const gwGrid = document.getElementById('paymentGatewaysGrid');
+      if (gwGrid) gwGrid.style.display = 'none';
       document.querySelectorAll('.gateway-panel').forEach(p => p.style.display = 'none');
 
       // Record donation to Community Leaderboard & Total Collection
