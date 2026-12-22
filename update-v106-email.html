@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PixKit v1.0.6 — Release Email</title>
+  <style>
+    body {
+      background: #f1f2ec;
+      color: #141510;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      margin: 0;
+      padding: 28px 14px 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .toolbar {
+      max-width: 620px;
+      width: 100%;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: #ffffff;
+      border: 1px solid #e2e3da;
+      padding: 12px 16px;
+      border-radius: 12px;
+      box-sizing: border-box;
+    }
+    .subject-hint { font-size: 12px; color: #5f6256; line-height: 1.4; }
+    .subject-hint b { color: #141510; }
+    .copy-btn {
+      background: #d7f36a;
+      color: #141510;
+      border: 1px solid #c5e355;
+      font-weight: 700;
+      font-size: 12.5px;
+      padding: 9px 16px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .copy-btn:hover { background: #dff780; }
+    #emailWrapper {
+      max-width: 620px;
+      width: 100%;
+      background: #ffffff;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid #e6e7df;
+      box-shadow: 0 18px 45px rgba(20, 21, 16, 0.08);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="subject-hint">
+      <b>Subject:</b> PixKit v1.0.6 — Tablet Mode, 3× Faster Batch &amp; Live Progress
+    </div>
+    <button class="copy-btn" id="copyBtn" onclick="copyEmail()">Copy for Gmail</button>
+  </div>
+
+  <div id="emailWrapper">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff; color:#141510; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+      <!-- Top Header -->
+      <tr>
+        <td style="padding: 28px 34px 20px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td align="left" valign="middle">
+                <span style="display:inline-block; width:24px; height:24px; line-height:24px; border-radius:7px; background:#d7f36a; color:#141510; font-size:15px; font-weight:800; text-align:center; vertical-align:middle;">✳</span>
+                <span style="font-size:18px; font-weight:800; letter-spacing:-0.6px; color:#141510; vertical-align:middle; margin-left:6px;">pixkit</span>
+              </td>
+              <td align="right" valign="middle" style="font-size:10px; font-weight:600; letter-spacing:1.1px; color:#777a6e; text-transform:uppercase;">
+                <a href="https://pixkit.site" style="color:#777a6e; text-decoration:none;">STUDIO</a>
+                &nbsp;&nbsp;&nbsp;
+                <a href="https://pixkit.site" style="color:#777a6e; text-decoration:none;">TOOLS</a>
+                &nbsp;&nbsp;&nbsp;
+                <a href="https://pixkit.site" style="color:#777a6e; text-decoration:none;">PRIVACY</a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+      <!-- Release Pill + Headline + CTA -->
+      <tr>
+        <td style="padding: 10px 34px 26px;">
+          <div style="margin-bottom:14px;">
+            <span style="display:inline-block; padding:4px 10px; border-radius:999px; border:1px solid #e2e3da; background:#fafaf7; color:#5b5e52; font-size:9.5px; font-weight:700; letter-spacing:1px; text-transform:uppercase;">
+              RELEASE ANNOUNCEMENT &middot; V1.0.6
+            </span>
+          </div>
+
+          <div style="font-size:28px; line-height:1.18; font-weight:800; letter-spacing:-0.8px; color:#141510; margin-bottom:12px;">
+            Bigger screens, faster batches, built for your everyday workflow.
+          </div>
+
+          <div style="font-size:13px; line-height:1.6; color:#5f6256; margin-bottom:22px;">
+            PixKit v1.0.6 brings full tablet support, 3&times; faster 50-file batch exports, and live background progress right on your device. No accounts, no subscriptions, and your files never touch the cloud.
+          </div>
+
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td style="border-radius:10px; background:#d7f36a;">
+                <a href="https://play.google.com/store/apps/details?id=com.pixkit.studio" style="display:inline-block; padding:11px 20px; color:#141510; font-size:12.5px; font-weight:700; text-decoration:none;">
+                  Update on Google Play &rarr;
+                </a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+      <!-- Section Label -->
+      <tr>
+        <td style="padding: 4px 34px 10px;">
+          <div style="font-size:9.5px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:#828579;">
+            WHAT&rsquo;S NEW IN V1.0.6
+          </div>
+        </td>
+      </tr>
+
+      <!-- 2x2 Feature Cards -->
+      <tr>
+        <td style="padding: 0 34px 20px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:10px;">
+            <tr>
+              <td width="48.5%" valign="top" style="background:#f7f7f2; border:1px solid #e6e7df; border-radius:12px; padding:15px;">
+                <div style="font-size:13px; font-weight:700; color:#141510; margin-bottom:6px;">
+                  <span style="color:#4b6b10;">⊞</span>&nbsp; Tablet &amp; Split-View UI
+                </div>
+                <div style="font-size:11.5px; line-height:1.5; color:#5f6256; margin-bottom:10px;">
+                  Full-screen portrait, landscape side-by-side workspace, and multi-window support for Android tablets.
+                </div>
+                <div style="font-size:11px; font-weight:700; color:#141510;">
+                  Tablet Ready &rarr;
+                </div>
+              </td>
+              <td width="3%">&nbsp;</td>
+              <td width="48.5%" valign="top" style="background:#f7f7f2; border:1px solid #e6e7df; border-radius:12px; padding:15px;">
+                <div style="font-size:13px; font-weight:700; color:#141510; margin-bottom:6px;">
+                  <span style="color:#4b6b10;">⚡</span>&nbsp; 3&times; Faster 50-File Batches
+                </div>
+                <div style="font-size:11.5px; line-height:1.5; color:#5f6256; margin-bottom:10px;">
+                  Process up to 50 photos, conversions, or PDFs at once with instant memory cleanup and CPU/GPU keep-awake.
+                </div>
+                <div style="font-size:11px; font-weight:700; color:#141510;">
+                  Try Batch Edit &rarr;
+                </div>
+              </td>
+            </tr>
+          </table>
+
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td width="48.5%" valign="top" style="background:#f7f7f2; border:1px solid #e6e7df; border-radius:12px; padding:15px;">
+                <div style="font-size:13px; font-weight:700; color:#141510; margin-bottom:6px;">
+                  <span style="color:#4b6b10;">◔</span>&nbsp; Live Ring &amp; Notification
+                </div>
+                <div style="font-size:11.5px; line-height:1.5; color:#5f6256; margin-bottom:10px;">
+                  Explore other tools or switch apps while a live circular progress ring and notification bar track your export.
+                </div>
+                <div style="font-size:11px; font-weight:700; color:#141510;">
+                  Background Sync &rarr;
+                </div>
+              </td>
+              <td width="3%">&nbsp;</td>
+              <td width="48.5%" valign="top" style="background:#f7f7f2; border:1px solid #e6e7df; border-radius:12px; padding:15px;">
+                <div style="font-size:13px; font-weight:700; color:#141510; margin-bottom:6px;">
+                  <span style="color:#4b6b10;">▣</span>&nbsp; Batch History in Recent
+                </div>
+                <div style="font-size:11.5px; line-height:1.5; color:#5f6256; margin-bottom:10px;">
+                  A new Batch filter in Recent files with a 4-image preview grid and an expandable list of every file.
+                </div>
+                <div style="font-size:11px; font-weight:700; color:#141510;">
+                  View Recent &rarr;
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+      <!-- Privacy Guarantee Box -->
+      <tr>
+        <td style="padding: 0 34px 22px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f6ee; border:1px solid #e3e5d8; border-radius:10px;">
+            <tr>
+              <td style="padding: 13px 16px; font-size:11.5px; line-height:1.55; color:#4f5247;">
+                <b style="color:#141510;">🔒 100% On-Device Privacy Guarantee:</b> Every pixel and document is processed locally in your device memory. Nothing is ever sent to or stored on any server.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+      <!-- Available Everywhere -->
+      <tr>
+        <td align="center" style="padding: 4px 34px 24px;">
+          <div style="font-size:9.5px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:#828579; margin-bottom:10px;">
+            AVAILABLE EVERYWHERE
+          </div>
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;">
+            <tr>
+              <td style="padding:0 5px;">
+                <a href="https://play.google.com/store/apps/details?id=com.pixkit.studio" style="display:inline-block; padding:8px 14px; border:1px solid #dcded4; border-radius:8px; background:#ffffff; color:#141510; font-size:11px; font-weight:700; text-decoration:none;">
+                  📱 Google Play App
+                </a>
+              </td>
+              <td style="padding:0 5px;">
+                <a href="https://pixkit.site" style="display:inline-block; padding:8px 14px; border:1px solid #dcded4; border-radius:8px; background:#ffffff; color:#141510; font-size:11px; font-weight:700; text-decoration:none;">
+                  🌐 In-Browser Web App
+                </a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+      <!-- Minimal Footer -->
+      <tr>
+        <td align="center" style="padding: 18px 34px 28px; border-top:1px solid #ecece4; font-size:10.5px; color:#7c7f73; line-height:1.7;">
+          <div style="margin-bottom:4px;">
+            <span style="display:inline-block; width:16px; height:16px; line-height:16px; border-radius:4px; background:#d7f36a; color:#141510; font-size:10px; font-weight:800; text-align:center; vertical-align:middle;">✳</span>
+            <b style="color:#141510; vertical-align:middle; margin-left:4px;">PixKit</b>
+          </div>
+          <div>
+            <a href="https://pixkit.site" style="color:#6d7064; text-decoration:none;">pixkit.site</a> &middot;
+            <a href="https://pixkit.site" style="color:#6d7064; text-decoration:none;">Privacy Policy</a> &middot;
+            <a href="mailto:support@pixkit.site" style="color:#6d7064; text-decoration:none;">Contact support</a>
+          </div>
+          <div style="margin-top:12px; padding:10px 14px; background:#fafaf7; border:1px solid #ecece4; border-radius:8px; font-size:10px; color:#6d7064; line-height:1.55;">
+            <b style="color:#141510;">Please note:</b> This is an automated announcement email. Replies to this address are not monitored. If you have any questions, feedback, or need assistance, please contact our team directly at <a href="mailto:support@pixkit.site" style="color:#141510; font-weight:600; text-decoration:underline;">support@pixkit.site</a>.
+          </div>
+          <div style="margin-top:10px; font-size:9.5px; color:#96998d;">
+            &copy; 2026 PixKit Studio &middot; 100% private &amp; independent software.
+          </div>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <script>
+    async function copyEmail() {
+      const el = document.getElementById('emailWrapper');
+      const btn = document.getElementById('copyBtn');
+      try {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/html': new Blob([el.innerHTML], { type: 'text/html' }),
+            'text/plain': new Blob([el.innerText], { type: 'text/plain' })
+          })
+        ]);
+      } catch (_) {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand('copy');
+        sel.removeAllRanges();
+      }
+      btn.textContent = 'Copied! Paste in Gmail';
+      setTimeout(() => { btn.textContent = 'Copy for Gmail'; }, 2500);
+    }
+  </script>
+</body>
+</html>
