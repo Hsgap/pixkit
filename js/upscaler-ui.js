@@ -1006,6 +1006,9 @@
       a.download = `pixkit_upscaled_${selectedScale}x.zip`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
+      if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
+        window.PixKitRemote.trackToolCompletion('upscale');
+      }
       return;
     }
     if (!upscaledCanvas) return;
@@ -1019,6 +1022,9 @@
       a.download = outName;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
+      if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
+        window.PixKitRemote.trackToolCompletion('upscale');
+      }
     }, selectedMime, selectedQuality);
   };
 
