@@ -1899,15 +1899,40 @@
       this._incrementToolMetric(safeId, 'completions');
     },
 
+    _getTimeBuckets: function () {
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const dayKey = `${yyyy}-${mm}-${dd}`;
+      const monthKey = `${yyyy}-${mm}`;
+      const yearKey = `${yyyy}`;
+      // ISO week number (YYYY-Www)
+      const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+      const dayNum = tmp.getUTCDay() || 7;
+      tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+      const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+      const weekNo = Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
+      const weekKey = `${tmp.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+      return { dayKey, weekKey, monthKey, yearKey };
+    },
+
     _incrementToolMetric: function (safeToolId, field) {
       try {
         const platform = this.detectPlatform() || 'web';
         const rtdb = getRTDB();
         if (rtdb && typeof firebase !== 'undefined' && firebase.database && firebase.database.ServerValue) {
+          const inc = firebase.database.ServerValue.increment(1);
+          const now = Date.now();
+          const { dayKey, weekKey, monthKey, yearKey } = this._getTimeBuckets();
           const updates = {};
-          updates[field] = firebase.database.ServerValue.increment(1);
-          updates.lastUpdatedAt = Date.now();
-          rtdb.ref(`toolAnalytics/${platform}/${safeToolId}`).update(updates).catch(() => {});
+          updates[`all/${safeToolId}/${field}`] = inc;
+          updates[`all/${safeToolId}/lastUpdatedAt`] = now;
+          updates[`daily/${dayKey}/${safeToolId}/${field}`] = inc;
+          updates[`weekly/${weekKey}/${safeToolId}/${field}`] = inc;
+          updates[`monthly/${monthKey}/${safeToolId}/${field}`] = inc;
+          updates[`yearly/${yearKey}/${safeToolId}/${field}`] = inc;
+          rtdb.ref(`toolAnalytics/${platform}`).update(updates).catch(() => {});
         }
       } catch (_) {}
     }
