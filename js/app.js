@@ -1214,6 +1214,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!window.PixKitRemote.checkToolAccess(toolId)) return;
     }
     trackAnalyticsEvent('open_tool', { tool_id: toolId });
+    if (window.PixKitRemote && typeof window.PixKitRemote.trackToolImpression === 'function') {
+      window.PixKitRemote.trackToolImpression(toolId);
+    }
     navigateTo(`#/tool/${toolId}`, true);
   };
 
@@ -2092,6 +2095,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 2000);
     if (typeof window.triggerDownloadSupportPrompt === 'function') {
       window.triggerDownloadSupportPrompt();
+    }
+    if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
+      window.PixKitRemote.trackToolCompletion(typeof window.getActiveTool === 'function' ? window.getActiveTool() : '');
     }
   }
 
@@ -5712,6 +5718,9 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast(`Downloaded compressed file (${PixKitEngine.formatBytes(blob.size)})`);
     if (typeof window.triggerDownloadSupportPrompt === 'function') {
       window.triggerDownloadSupportPrompt();
+    }
+    if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
+      window.PixKitRemote.trackToolCompletion(typeof window.getActiveTool === 'function' ? window.getActiveTool() : '');
     }
   };
 
@@ -9933,6 +9942,9 @@ document.addEventListener('DOMContentLoaded', () => {
     link.click();
     document.body.removeChild(link);
     setTimeout(() => URL.revokeObjectURL(link.href), 20000);
+    if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
+      window.PixKitRemote.trackToolCompletion(typeof window.getActiveTool === 'function' ? window.getActiveTool() : '');
+    }
   }
 
   // ==============================================================
@@ -11658,6 +11670,9 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
       try { URL.revokeObjectURL(url); } catch (_) { }
     }, 2500);
+    if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
+      window.PixKitRemote.trackToolCompletion(typeof window.getActiveTool === 'function' ? window.getActiveTool() : '');
+    }
   }
 
   // ==============================================================

@@ -1871,6 +1871,45 @@
     removeBroadcastBanner: function () {
       const banner = document.getElementById('pixkit-broadcast-banner');
       if (banner) banner.remove();
+    },
+
+    _lastImpressionAt: {},
+    _lastCompletionAt: {},
+
+    _normalizeAnalyticsToolId: function (toolId) {
+      if (!toolId) return '';
+      return String(toolId).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    },
+
+    trackToolImpression: function (toolId) {
+      const safeId = this._normalizeAnalyticsToolId(toolId);
+      if (!safeId) return;
+      const now = Date.now();
+      if (this._lastImpressionAt[safeId] && now - this._lastImpressionAt[safeId] < 1000) return;
+      this._lastImpressionAt[safeId] = now;
+      this._incrementToolMetric(safeId, 'impressions');
+    },
+
+    trackToolCompletion: function (toolId) {
+      const safeId = this._normalizeAnalyticsToolId(toolId);
+      if (!safeId) return;
+      const now = Date.now();
+      if (this._lastCompletionAt[safeId] && now - this._lastCompletionAt[safeId] < 1500) return;
+      this._lastCompletionAt[safeId] = now;
+      this._incrementToolMetric(safeId, 'completions');
+    },
+
+    _incrementToolMetric: function (safeToolId, field) {
+      try {
+        const platform = this.detectPlatform() || 'web';
+        const rtdb = getRTDB();
+        if (rtdb && typeof firebase !== 'undefined' && firebase.database && firebase.database.ServerValue) {
+          const updates = {};
+          updates[field] = firebase.database.ServerValue.increment(1);
+          updates.lastUpdatedAt = Date.now();
+          rtdb.ref(`toolAnalytics/${platform}/${safeToolId}`).update(updates).catch(() => {});
+        }
+      } catch (_) {}
     }
   };
 
