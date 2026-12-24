@@ -1875,6 +1875,66 @@
 
     _lastImpressionAt: {},
     _lastCompletionAt: {},
+    _actionTimestamps: [],
+    _rtdbWriteTimestamps: [],
+    _rateLimitedUntil: 0,
+
+    _checkActionRateLimit: function () {
+      const now = Date.now();
+      if (now < this._rateLimitedUntil) {
+        return false;
+      }
+      this._actionTimestamps = this._actionTimestamps.filter(t => now - t < 10000);
+      this._actionTimestamps.push(now);
+      if (this._actionTimestamps.length > 35) {
+        this._rateLimitedUntil = now + 15000;
+        this._actionTimestamps = [];
+        this.showRateLimitOverlay(15);
+        return false;
+      }
+      return true;
+    },
+
+    _canWriteRTDB: function () {
+      const now = Date.now();
+      if (now < this._rateLimitedUntil) return false;
+      this._rtdbWriteTimestamps = this._rtdbWriteTimestamps.filter(t => now - t < 60000);
+      if (this._rtdbWriteTimestamps.length >= 20) return false;
+      this._rtdbWriteTimestamps.push(now);
+      return true;
+    },
+
+    showRateLimitOverlay: function (seconds) {
+      try {
+        if (document.getElementById('pixkit-ratelimit-backdrop')) return;
+        const backdrop = document.createElement('div');
+        backdrop.id = 'pixkit-ratelimit-backdrop';
+        backdrop.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(10,12,10,0.82);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:20px;';
+        backdrop.innerHTML = `
+          <div style="max-width:420px;width:100%;background:#141712;border:1px solid rgba(255,255,255,0.12);border-radius:20px;padding:28px 24px;text-align:center;color:#f4f6f0;box-shadow:0 24px 64px rgba(0,0,0,0.55);font-family:'Sora',system-ui,sans-serif;">
+            <div style="width:48px;height:48px;border-radius:14px;background:#d7f36a;color:#11140d;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;margin-bottom:14px;">✳</div>
+            <div style="display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(215,243,106,0.14);border:1px solid rgba(215,243,106,0.35);color:#d7f36a;font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:10px;">PixKit Shield · Rate Limit</div>
+            <h2 style="margin:0 0 8px 0;font-family:'Unbounded','Sora',sans-serif;font-size:18px;font-weight:700;letter-spacing:-0.02em;color:#ffffff;">Too many rapid requests</h2>
+            <p style="margin:0 0 18px 0;font-size:13px;line-height:1.55;color:#a5aba0;">To keep PixKit fast and protect studio resources from automated bursts, actions are briefly paused.</p>
+            <div style="display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);font-size:13px;font-weight:600;color:#d7f36a;">
+              <span>Resuming in</span>
+              <span id="pixkit-rl-sec" style="font-family:'Unbounded',sans-serif;font-weight:700;">${seconds}s</span>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(backdrop);
+        let left = seconds;
+        const timer = setInterval(() => {
+          left--;
+          const el = document.getElementById('pixkit-rl-sec');
+          if (el) el.textContent = Math.max(0, left) + 's';
+          if (left <= 0) {
+            clearInterval(timer);
+            if (backdrop.parentNode) backdrop.remove();
+          }
+        }, 1000);
+      } catch (_) {}
+    },
 
     _normalizeAnalyticsToolId: function (toolId) {
       if (!toolId) return '';
@@ -1882,6 +1942,7 @@
     },
 
     trackToolImpression: function (toolId) {
+      if (!this._checkActionRateLimit()) return;
       const safeId = this._normalizeAnalyticsToolId(toolId);
       if (!safeId) return;
       const now = Date.now();
@@ -1891,6 +1952,7 @@
     },
 
     trackToolCompletion: function (toolId) {
+      if (!this._checkActionRateLimit()) return;
       const safeId = this._normalizeAnalyticsToolId(toolId);
       if (!safeId) return;
       const now = Date.now();
@@ -1919,6 +1981,7 @@
 
     _incrementToolMetric: function (safeToolId, field) {
       try {
+        if (!this._canWriteRTDB()) return;
         const platform = this.detectPlatform() || 'web';
         const rtdb = getRTDB();
         if (rtdb && typeof firebase !== 'undefined' && firebase.database && firebase.database.ServerValue) {
