@@ -95,6 +95,12 @@ class PixKitEngine {
       reader.onload = (e) => {
         const img = new Image();
         img.onload = () => {
+          const w = img.naturalWidth || img.width || 0;
+          const h = img.naturalHeight || img.height || 0;
+          if (w > 16384 || h > 16384 || (w * h) > 64000000) {
+            reject(new Error(`Image (${w}×${h}) exceeds the safe 64 MP browser limit to prevent tab freezes.`));
+            return;
+          }
           this.setSourceImage(img);
           resolve({
             name: this.filename,
