@@ -254,7 +254,7 @@
               id="bug-desc-input"
               name="message"
               class="bug-input bug-textarea"
-              rows="4"
+              rows="3"
               minlength="4"
               required
               placeholder="Describe what broke, what you expected, or steps to reproduce..."
@@ -611,11 +611,13 @@
       toolSelect.innerHTML = tools
         .map((t) => `<option value="${t.replace(/"/g, '&quot;')}">${t.replace(/</g, '&lt;')}</option>`)
         .join('');
-      if (tools.includes(activeToolName)) toolSelect.value = activeToolName;
+      toolSelect.value = tools.includes(activeToolName) ? activeToolName : tools[0];
       pickerWrap.hidden = false;
+      pickerWrap.style.display = '';
       toolSelect.onchange = () => renderDiagnosticsPreview(toolSelect.value);
     } else {
       pickerWrap.hidden = true;
+      pickerWrap.style.display = 'none';
     }
 
     renderDiagnosticsPreview(activeToolName);

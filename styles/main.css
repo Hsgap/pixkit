@@ -11610,7 +11610,7 @@ dialog.pixkit-bug-dialog[open]:where(:not([data-closing]))::backdrop {
 }
 
 .bug-dialog-inner {
-  padding: 22px 24px 24px;
+  padding: 18px 22px 20px;
 }
 
 .bug-dialog-header {
@@ -11618,8 +11618,8 @@ dialog.pixkit-bug-dialog[open]:where(:not([data-closing]))::backdrop {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 14px;
-  margin-bottom: 16px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -11740,7 +11740,11 @@ dialog.pixkit-bug-dialog[open]:where(:not([data-closing]))::backdrop {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
+}
+
+.bug-field[hidden] {
+  display: none;
 }
 
 .bug-field label {
@@ -11773,7 +11777,7 @@ dialog.pixkit-bug-dialog[open]:where(:not([data-closing]))::backdrop {
 }
 
 .bug-textarea {
-  min-height: 104px;
+  min-height: 86px;
   resize: vertical;
   line-height: 1.45;
 }
