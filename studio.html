@@ -350,11 +350,11 @@
               </div>
 
               <div class="app-banner-actions">
-                <a href="https://github.com/Hsgap/pixkit/releases/tag/desktop-v1.0.15" target="_blank" rel="noopener" class="app-banner-btn btn-group" title="View v1.0.15 Release Notes &amp; First-Launch Instructions">
-                  <span>v1.0.15 &bull; 61 MB</span>
+                <a href="https://github.com/Hsgap/pixkit/releases/tag/desktop-v1.0.16" target="_blank" rel="noopener" class="app-banner-btn btn-group" title="View v1.0.16 Release Notes &amp; First-Launch Instructions">
+                  <span>v1.0.16 &bull; 61 MB</span>
                   <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 11px;"></i>
                 </a>
-                <a href="https://github.com/Hsgap/pixkit/releases/download/desktop-v1.0.15/PixKit-Desktop-Studio-1.0.15-macOS-arm64.dmg" target="_blank" rel="noopener" class="app-banner-btn btn-play" title="Download PixKit Desktop Studio for macOS (.dmg)">
+                <a href="https://github.com/Hsgap/pixkit/releases/download/desktop-v1.0.16/PixKit-Desktop-Studio-1.0.16-macOS-arm64.dmg" target="_blank" rel="noopener" class="app-banner-btn btn-play" title="Download PixKit Desktop Studio for macOS (.dmg)">
                   <i class="fa-brands fa-apple" style="font-size: 14px;"></i>
                   <span>Download for Mac</span>
                 </a>
@@ -1257,6 +1257,39 @@
             </div>
           </div>
 
+          <!-- Card 2b: Cross-Device Sync -->
+          <div class="settings-panel-card" id="settings-sync-card">
+            <div class="settings-card-header">
+              <div class="settings-card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                  <path d="M3 3v5h5"/>
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                  <path d="M16 16h5v5"/>
+                </svg>
+              </div>
+              <div>
+                <h3>Cross-Device Sync <span id="settings-sync-status-badge" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:9999px;background:var(--soft);color:var(--muted);margin-left:6px;">Off</span></h3>
+                <p id="settings-sync-code-text">Link Android, Web &amp; Desktop once to sync recent images in real time</p>
+              </div>
+            </div>
+            <div class="settings-card-body">
+              <div class="settings-row">
+                <div class="settings-row-label">
+                  <strong>Real-Time Recent Files Sync</strong>
+                  <div class="settings-help">Opt-in: syncs recent edited images across your paired devices without Google Sign-In</div>
+                </div>
+                <div class="settings-row-action" style="display:flex;align-items:center;gap:10px;">
+                  <button type="button" class="settings-action-btn" onclick="openPixKitSyncDevicesPage && openPixKitSyncDevicesPage()">Devices ›</button>
+                  <label class="switch-box" title="Toggle Cross-Device Sync">
+                    <input type="checkbox" id="settings-sync-toggle" onchange="setPixKitSyncEnabled && setPixKitSyncEnabled(this.checked)">
+                    <span class="slider-round"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- Card 3: Keyboard Shortcuts -->
           <div class="settings-panel-card">
             <div class="settings-card-header">
@@ -1372,6 +1405,78 @@
                   </a>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SYNCED DEVICES FULL PAGE -->
+      <section class="view" id="sync-devices-view">
+        <div class="page-title">
+          <div>
+            <button type="button" class="back-btn" onclick="showView('settings')">← Back to Settings</button>
+            <h1 style="margin-top:8px;">Synced Devices</h1>
+            <p class="subtitle">Manage connected Android, Web &amp; Desktop devices sharing recent images in real time.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:9999px;border:1px solid var(--line-strong);background:var(--white);">
+            <span id="sync-page-master-label" style="font-size:13px;font-weight:700;color:var(--ink);">Syncing Off</span>
+            <label class="switch-box" title="Turn Syncing On or Off">
+              <input type="checkbox" id="sync-page-master-toggle" onchange="setPixKitSyncEnabled && setPixKitSyncEnabled(this.checked)">
+              <span class="slider-round"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-grid" style="max-width:960px;">
+          <div class="settings-panel-card full-width">
+            <div class="settings-card-header">
+              <div class="settings-card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+                </svg>
+              </div>
+              <div>
+                <h3>Sync Code &amp; Link Device</h3>
+                <p>Enter your code on another device once to connect it here</p>
+              </div>
+            </div>
+            <div class="settings-card-body">
+              <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between;">
+                <div>
+                  <div style="font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Your Sync Code</div>
+                  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;">
+                    <span id="sync-page-code-display" style="font-family:var(--font-display);font-size:20px;font-weight:800;letter-spacing:.06em;color:var(--ink);">PIX-0000-0000</span>
+                    <button type="button" class="settings-action-btn" id="sync-page-copy-btn">Copy</button>
+                    <button type="button" class="settings-action-btn" id="sync-page-regen-btn">New Code</button>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:260px;max-width:400px;">
+                  <input id="sync-page-join-input" type="text" class="bug-input" placeholder="PIX-XXXX-XXXX" style="font-family:var(--font-display);text-transform:uppercase;">
+                  <button type="button" class="bug-submit-btn" id="sync-page-join-btn" style="white-space:nowrap;">Link</button>
+                </div>
+              </div>
+              <div id="sync-page-status-msg" style="font-size:12px;color:var(--muted);margin-top:10px;"></div>
+            </div>
+          </div>
+
+          <div class="settings-panel-card full-width">
+            <div class="settings-card-header" style="justify-content:space-between;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div class="settings-card-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
+                    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>
+                  </svg>
+                </div>
+                <div>
+                  <h3>Connected Devices</h3>
+                  <p id="sync-devices-count-sub">Devices linked to this Sync Code</p>
+                </div>
+              </div>
+              <button type="button" class="settings-action-btn" id="sync-page-refresh-btn">Refresh</button>
+            </div>
+            <div class="settings-card-body">
+              <div id="sync-devices-list" style="display:flex;flex-direction:column;gap:10px;"></div>
             </div>
           </div>
         </div>
@@ -7022,6 +7127,7 @@
   <script src="js/pixkit-remote.js?v=2.0"></script>
   <script src="js/engine.js?v=2.6"></script>
   <script src="js/app.js?v=8.58"></script>
+  <script src="js/pixkit-sync.js?v=1.0"></script>
   <script src="js/upscaler-onnx.js?v=1.1"></script>
   <script src="js/upscaler-ui.js?v=1.1"></script>
   <script src="js/video-upscaler.js?v=1.0"></script>

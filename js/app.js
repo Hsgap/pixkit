@@ -2008,6 +2008,18 @@ document.addEventListener('DOMContentLoaded', () => {
           savedAt: Date.now()
         });
         PixKitStorage.pruneRecentFiles(top10);
+        if (window.PixKitSync && typeof window.PixKitSync.pushRecentItem === 'function') {
+          window.PixKitSync.pushRecentItem({
+            name,
+            blob: customBlob,
+            width: width || 0,
+            height: height || 0,
+            category: fileCategory,
+            originTool: toolOrigin,
+            operation: operation || null,
+            timestamp: Date.now()
+          });
+        }
       } else if (engine && engine.activeCanvas && engine.activeCanvas.width > 0 && !engine.isSampleArtwork && engine.filename === name) {
         engine.activeCanvas.toBlob(blob => {
           if (blob && typeof PixKitStorage !== 'undefined' && typeof PixKitStorage.saveRecentFile === 'function') {
@@ -2025,6 +2037,18 @@ document.addEventListener('DOMContentLoaded', () => {
               savedAt: Date.now()
             });
             PixKitStorage.pruneRecentFiles(top10);
+            if (window.PixKitSync && typeof window.PixKitSync.pushRecentItem === 'function') {
+              window.PixKitSync.pushRecentItem({
+                name,
+                blob,
+                width: width || engine.activeCanvas.width,
+                height: height || engine.activeCanvas.height,
+                category: fileCategory,
+                originTool: toolOrigin,
+                operation: operation || null,
+                timestamp: Date.now()
+              });
+            }
           }
         }, 'image/png');
       }
