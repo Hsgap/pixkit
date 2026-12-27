@@ -1021,6 +1021,8 @@ document.addEventListener('DOMContentLoaded', () => {
       renderViewDirect('recent');
     } else if (parts[0] === 'settings') {
       renderViewDirect('settings');
+    } else if (parts[0] === 'sync-devices') {
+      renderViewDirect('sync-devices');
     } else if (parts[0] === 'tool' && parts[1]) {
       renderToolWorkspaceDirect(parts[1]);
     } else {
