@@ -11552,8 +11552,8 @@ dialog.pixkit-bug-dialog::backdrop {
 dialog.pixkit-bug-dialog {
   margin: auto;
   padding: 0;
-  width: min(560px, calc(100vw - 24px));
-  max-height: min(90dvh, 760px);
+  width: min(700px, calc(100vw - 32px));
+  max-height: min(90dvh, 840px);
   overflow-y: auto;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-xl);
@@ -11610,7 +11610,21 @@ dialog.pixkit-bug-dialog[open]:where(:not([data-closing]))::backdrop {
 }
 
 .bug-dialog-inner {
-  padding: 18px 22px 20px;
+  padding: 22px 28px 24px;
+}
+
+.bug-form-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 640px) {
+  .bug-form-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
 }
 
 .bug-dialog-header {

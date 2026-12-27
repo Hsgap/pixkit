@@ -21,7 +21,7 @@
       const fn = window.__TAURI__ && window.__TAURI__.app && window.__TAURI__.app.getVersion;
       if (typeof fn === 'function') return await fn();
     } catch (_) {}
-    return '1.0.14';
+    return '1.0.15';
   }
 
   function sendDesktopNotification(title, body) {
@@ -156,12 +156,52 @@
   }
 
   async function collectWebDiagnostics() {
-    const { browser, os } = detectBrowserAndOS();
+    const isDesk = isDesktopRuntime();
     const { gpuName, webglVersion } = detectWebGLRenderer();
     const webgpuSupported = 'gpu' in navigator;
     const dpr = Math.round((window.devicePixelRatio || 1) * 100) / 100;
     const viewport = `${window.innerWidth}×${window.innerHeight} (DPR ${dpr})`;
     const screenRes = `${window.screen?.width || 0}×${window.screen?.height || 0}`;
+
+    if (isDesk) {
+      const appVer = await getDesktopAppVersion();
+      let sys = null;
+      try {
+        if (typeof window.getPixKitDesktopSystemInfo === 'function') {
+          sys = await window.getPixKitDesktopSystemInfo();
+        } else if (window.__TAURI__?.core?.invoke) {
+          sys = await window.__TAURI__.core.invoke('get_system_info');
+        }
+      } catch (_) {}
+
+      const fallback = detectBrowserAndOS();
+      const osBase = sys?.os || fallback.os;
+      const os = sys?.osVersion ? `${osBase} ${sys.osVersion}` : osBase;
+      const arch = sys?.arch || (navigator.platform && /arm/i.test(navigator.platform) ? 'arm64' : navigator.platform || 'Desktop');
+      const cpuCores = Number(sys?.cpuCores) || Number(navigator.hardwareConcurrency) || 0;
+      const cpuName = sys?.cpuName ? `${sys.cpuName} (${arch})` : arch;
+      const totalRam = sys?.totalRamGb > 0 ? `${sys.totalRamGb} GB` : 'Native Desktop';
+      const appLabel = `PixKit Desktop v${appVer}`;
+
+      return {
+        isDesktop: true,
+        browser: appLabel,
+        os,
+        device: `${appLabel} · ${os}`,
+        viewport,
+        screenRes,
+        cpuName,
+        cpuCores,
+        abi: arch,
+        gpuName,
+        gpuApi: webgpuSupported ? `WebGPU + ${webglVersion}` : webglVersion,
+        webgpuSupported,
+        totalRam,
+        appVersion: appVer,
+      };
+    }
+
+    const { browser, os } = detectBrowserAndOS();
     const cpuCores = Number(navigator.hardwareConcurrency) || 0;
     const devMem = Number(navigator.deviceMemory) || 0;
     const totalRam = devMem > 0 ? `${devMem} GB (Browser reported)` : 'Browser hidden';
@@ -180,6 +220,7 @@
     }
 
     return {
+      isDesktop: false,
       browser,
       os,
       device: `${os} · ${browser}`,
@@ -307,41 +348,43 @@
             <span id="bug-desc-error" class="bug-field-error" aria-live="polite"></span>
           </div>
 
-          <div class="bug-field">
-            <label for="bug-email-input">Your Email <span class="bug-req" aria-hidden="true">*</span></label>
-            <input
-              id="bug-email-input"
-              name="email"
-              type="email"
-              class="bug-input"
-              required
-              autocomplete="email"
-              autocorrect="off"
-              autocapitalize="none"
-              spellcheck="false"
-              enterkeyhint="send"
-              placeholder="you@example.com"
-              aria-describedby="bug-email-hint bug-email-error"
-            >
-            <span id="bug-email-hint" class="bug-field-hint">Required so we can follow up when the bug is fixed.</span>
-            <span id="bug-email-error" class="bug-field-error" aria-live="polite"></span>
-          </div>
-
-          <div class="bug-field">
-            <label for="bug-screenshot-input">Attach Screenshot <span class="bug-opt">(optional)</span></label>
-            <div class="bug-shot-drop" id="bug-shot-picker-row">
-              <input id="bug-screenshot-input" name="screenshot" type="file" accept="image/*" class="visually-hidden">
-              <button type="button" class="bug-shot-btn" id="bug-shot-trigger">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
-                </svg>
-                <span>Choose screenshot image</span>
-              </button>
-              <span class="bug-shot-meta" id="bug-shot-meta">PNG, JPG, WebP · Auto-compressed</span>
+          <div class="bug-form-row">
+            <div class="bug-field">
+              <label for="bug-email-input">Your Email <span class="bug-req" aria-hidden="true">*</span></label>
+              <input
+                id="bug-email-input"
+                name="email"
+                type="email"
+                class="bug-input"
+                required
+                autocomplete="email"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                enterkeyhint="send"
+                placeholder="you@example.com"
+                aria-describedby="bug-email-hint bug-email-error"
+              >
+              <span id="bug-email-hint" class="bug-field-hint">Required so we can follow up when the bug is fixed.</span>
+              <span id="bug-email-error" class="bug-field-error" aria-live="polite"></span>
             </div>
-            <div class="bug-shot-preview-box" id="bug-shot-preview-box" hidden>
-              <img id="bug-shot-preview-img" alt="Attached bug screenshot preview">
-              <button type="button" class="bug-shot-remove-btn" id="bug-shot-remove-btn" aria-label="Remove attached screenshot">Remove</button>
+
+            <div class="bug-field">
+              <label for="bug-screenshot-input">Attach Screenshot <span class="bug-opt">(optional)</span></label>
+              <div class="bug-shot-drop" id="bug-shot-picker-row">
+                <input id="bug-screenshot-input" name="screenshot" type="file" accept="image/*" class="visually-hidden">
+                <button type="button" class="bug-shot-btn" id="bug-shot-trigger">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+                  </svg>
+                  <span>Choose screenshot image</span>
+                </button>
+                <span class="bug-shot-meta" id="bug-shot-meta">PNG, JPG, WebP · Auto-compressed</span>
+              </div>
+              <div class="bug-shot-preview-box" id="bug-shot-preview-box" hidden>
+                <img id="bug-shot-preview-img" alt="Attached bug screenshot preview">
+                <button type="button" class="bug-shot-remove-btn" id="bug-shot-remove-btn" aria-label="Remove attached screenshot">Remove</button>
+              </div>
             </div>
           </div>
 
@@ -677,10 +720,10 @@
     if (!listEl) return;
     const rows = [
       ['Tool', toolLabel],
-      ['Browser & OS', `${diag.browser} · ${diag.os}`],
-      ['Viewport & Screen', `${diag.viewport} · Screen ${diag.screenRes}`],
+      [diag.isDesktop ? 'App & OS' : 'Browser & OS', `${diag.browser} · ${diag.os}`],
+      [diag.isDesktop ? 'Window & Screen' : 'Viewport & Screen', `${diag.viewport} · Screen ${diag.screenRes}`],
       ['GPU & Graphics', `${diag.gpuName} (${diag.gpuApi})`],
-      ['CPU & RAM', `${diag.cpuCores || '?'} cores (${diag.cpuName}) · ${diag.totalRam}`],
+      ['CPU & RAM', `${diag.cpuCores || '?'} cores · ${diag.cpuName} · ${diag.totalRam}`],
     ];
     listEl.innerHTML = rows
       .map(
