@@ -21,7 +21,7 @@
       const fn = window.__TAURI__ && window.__TAURI__.app && window.__TAURI__.app.getVersion;
       if (typeof fn === 'function') return await fn();
     } catch (_) {}
-    return '1.0.18';
+    return '1.0.19';
   }
 
   function sendDesktopNotification(title, body) {
