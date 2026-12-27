@@ -3,20 +3,25 @@
 
   const RTDB_BASE =
     'https://pixkit-a7862-default-rtdb.asia-southeast1.firebasedatabase.app/device_sync';
-  // Update this URL after deploying pixkit-sync-worker on Cloudflare Workers
   const DEFAULT_R2_RELAY_URL = 'https://pixkit-sync-relay.rishiraj29112009.workers.dev';
   const SYNC_ENABLED_KEY = 'pixkit_sync_enabled_v1';
   const SYNC_CODE_KEY = 'pixkit_sync_code_v1';
   const SYNC_DEVICE_ID_KEY = 'pixkit_sync_device_id_v1';
   const SYNC_SEEN_KEY = 'pixkit_sync_seen_v1';
+  const SYNC_PRESETS_KEY = 'pixkit_sync_presets_v1';
 
   let devicesSse = null;
   let ticketsSse = null;
+  let handoffSse = null;
+  let prefsSse = null;
+  let presetsSse = null;
   let pollTimer = null;
   let applyingRemote = false;
   let localDevicePaused = false;
   let cachedDevices = {};
   let cachedTickets = {};
+  let cachedPresets = {};
+  let lastPrefsTs = 0;
   let pageWired = false;
   const downloadingIds = new Set();
 
@@ -200,17 +205,20 @@
     return `${Math.floor(hr / 24)}d ago`;
   }
 
-  function showSyncToast(msg) {
+  function showSyncToast(msg, onClickOpen) {
     try {
       let toast = document.getElementById('pixkit-sync-toast');
       if (!toast) {
         toast = document.createElement('div');
         toast.id = 'pixkit-sync-toast';
         toast.style.cssText =
-          'position:fixed;bottom:22px;right:22px;z-index:9999;background:var(--ink,#161A08);color:var(--white,#fff);padding:10px 16px;border-radius:9999px;font-size:12.5px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,0.22);opacity:0;transform:translateY(8px);transition:opacity .22s,transform .22s;pointer-events:none;';
+          'position:fixed;bottom:22px;right:22px;z-index:9999;background:var(--ink,#161A08);color:var(--white,#fff);padding:10px 16px;border-radius:9999px;font-size:12.5px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,0.22);opacity:0;transform:translateY(8px);transition:opacity .22s,transform .22s;';
         document.body.appendChild(toast);
       }
       toast.textContent = msg;
+      toast.style.cursor = onClickOpen ? 'pointer' : 'default';
+      toast.style.pointerEvents = onClickOpen ? 'auto' : 'none';
+      toast.onclick = onClickOpen || null;
       requestAnimationFrame(() => {
         toast.style.opacity = '1';
         toast.style.transform = 'translateY(0)';
@@ -219,7 +227,22 @@
       toast._t = setTimeout(() => {
         toast.style.opacity = '0';
         toast.style.transform = 'translateY(8px)';
-      }, 3200);
+      }, 4200);
+    } catch (_) {}
+  }
+
+  function notifySyncedArrival(fileName, fromDevice, onOpen) {
+    try {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        const n = new Notification(`Synced from ${fromDevice || 'Linked Device'}`, {
+          body: `${fileName} — Click to open in editor`,
+        });
+        n.onclick = () => {
+          window.focus();
+          if (onOpen) onOpen();
+          n.close();
+        };
+      }
     } catch (_) {}
   }
 
@@ -248,6 +271,40 @@
         resolve(null);
       }
     });
+  }
+
+  // Real scannable QR Code renderer
+  function drawQrCode(canvas, text) {
+    if (!canvas || !text) return;
+    const ctx = canvas.getContext('2d');
+    const size = canvas.width;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+
+    if (typeof window.qrcode === 'function') {
+      try {
+        const qr = window.qrcode(0, 'M');
+        qr.addData(text);
+        qr.make();
+        const count = qr.getModuleCount();
+        const pad = 6;
+        const cell = (size - pad * 2) / count;
+        ctx.fillStyle = '#161A08';
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (qr.isDark(r, c)) {
+              ctx.fillRect(
+                Math.floor(pad + c * cell),
+                Math.floor(pad + r * cell),
+                Math.ceil(cell),
+                Math.ceil(cell)
+              );
+            }
+          }
+        }
+        return;
+      } catch (_) {}
+    }
   }
 
   async function registerCurrentDevice(syncId, online = true) {
@@ -405,7 +462,13 @@
         const imported = await saveReceivedBlobLocally(meta, blob);
         await markDeliveredAndMaybeDeleteR2(syncId, tid);
         if (imported) {
-          showSyncToast(`Synced ${meta.name} from ${meta.deviceLabel || 'linked device'}`);
+          const openFn = () => {
+            if (typeof window.openRecentFromPage === 'function') {
+              window.openRecentFromPage(meta.name, false);
+            }
+          };
+          showSyncToast(`Synced ${meta.name} from ${meta.deviceLabel || 'linked device'} (Click to open)`, openFn);
+          notifySyncedArrival(meta.name, meta.deviceLabel, openFn);
         }
       } catch (_) {
       } finally {
@@ -414,6 +477,203 @@
     }
 
     await expireCompletedTickets(syncId);
+  }
+
+  // Handoff ("Continue on Desktop / Phone")
+  async function checkIncomingHandoff(syncId) {
+    if (!syncId || !isSyncEnabled() || localDevicePaused) return;
+    const myId = getDeviceId();
+    try {
+      const res = await fetch(`${RTDB_BASE}/${syncId}/handoff/${encodeURIComponent(myId)}.json`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const h = await res.json();
+      if (!h || !h.imageId) return;
+
+      await fetch(`${RTDB_BASE}/${syncId}/handoff/${encodeURIComponent(myId)}.json`, {
+        method: 'DELETE',
+      }).catch(() => {});
+
+      const relayBase = getRelayBase();
+      const r = await fetch(`${relayBase}/relay/${encodeURIComponent(syncId)}/${encodeURIComponent(h.imageId)}`, {
+        cache: 'no-store',
+      });
+      if (!r.ok) return;
+      const encBuf = await r.arrayBuffer();
+      const { meta, blob } = await decryptPayload(getSyncCode(), encBuf);
+      fetch(`${relayBase}/relay/${encodeURIComponent(syncId)}/${encodeURIComponent(h.imageId)}`, {
+        method: 'DELETE',
+      }).catch(() => {});
+
+      const file = new File([blob], meta.name || 'handoff.png', { type: meta.mimeType || 'image/png' });
+      if (typeof window.handleImageFile === 'function') {
+        await window.handleImageFile(file);
+      }
+      if (meta.toolId && typeof window.openToolWorkspace === 'function') {
+        window.openToolWorkspace(meta.toolId);
+      }
+      showSyncToast(`Continued ${meta.name} from ${meta.deviceLabel || 'linked device'}`);
+      notifySyncedArrival(meta.name, meta.deviceLabel);
+    } catch (_) {}
+  }
+
+  async function sendHandoff(targetDeviceId) {
+    if (!isSyncEnabled() || !targetDeviceId) return;
+    const eng = window.engine;
+    if (!eng || !eng.activeCanvas || eng.activeCanvas.width === 0) {
+      showSyncToast('Open an image first to send it to another device');
+      return;
+    }
+    const code = getSyncCode();
+    const syncId = await deriveSyncId(code);
+    if (!syncId) return;
+
+    eng.activeCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      const imageId = `ho_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const meta = {
+        id: imageId,
+        name: eng.filename || 'pixkit-handoff.png',
+        toolId: window.activeTool || 'resize',
+        mimeType: blob.type || 'image/png',
+        deviceLabel: getDeviceLabel(),
+      };
+      try {
+        const encrypted = await encryptPayload(code, meta, blob);
+        const up = await fetch(`${getRelayBase()}/relay/${encodeURIComponent(syncId)}/${encodeURIComponent(imageId)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: encrypted,
+        });
+        if (!up.ok) return;
+        await fetch(`${RTDB_BASE}/${syncId}/handoff/${encodeURIComponent(targetDeviceId)}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imageId, ts: Date.now() }),
+        });
+        const label = cachedDevices[targetDeviceId]?.deviceLabel || 'device';
+        showSyncToast(`Sent to ${label}`);
+      } catch (_) {}
+    }, 'image/png');
+  }
+
+  function openHandoffMenu(btn) {
+    const existing = document.getElementById('pixkit-handoff-popover');
+    if (existing) { existing.remove(); return; }
+    const myId = getDeviceId();
+    const peers = Object.values(cachedDevices).filter((d) => d.deviceId !== myId && !d.paused);
+    if (!peers.length) {
+      openPixKitSyncDevicesPage();
+      showSyncToast('Link another device first to send edits');
+      return;
+    }
+    if (peers.length === 1) {
+      sendHandoff(peers[0].deviceId);
+      return;
+    }
+    const pop = document.createElement('div');
+    pop.id = 'pixkit-handoff-popover';
+    pop.style.cssText =
+      'position:fixed;z-index:9999;background:var(--white);border:1px solid var(--line-strong);border-radius:14px;box-shadow:var(--shadow-float);padding:8px;min-width:210px;display:flex;flex-direction:column;gap:4px;';
+    const rect = btn.getBoundingClientRect();
+    pop.style.top = `${rect.bottom + 8}px`;
+    pop.style.right = `${Math.max(12, window.innerWidth - rect.right)}px`;
+    pop.innerHTML = peers
+      .map(
+        (p) =>
+          `<button type="button" class="mobile-dropdown-item" data-ho-id="${escapeHtml(p.deviceId)}">${escapeHtml(p.deviceLabel || p.platform)}</button>`
+      )
+      .join('');
+    document.body.appendChild(pop);
+    pop.addEventListener('click', (e) => {
+      const target = e.target.closest('[data-ho-id]');
+      if (target) sendHandoff(target.getAttribute('data-ho-id'));
+      pop.remove();
+    });
+    setTimeout(() => {
+      const off = (ev) => {
+        if (!pop.contains(ev.target) && ev.target !== btn) {
+          pop.remove();
+          document.removeEventListener('click', off);
+        }
+      };
+      document.addEventListener('click', off);
+    }, 0);
+  }
+
+  // Workspace Preferences & Presets Sync (tiny text JSON only)
+  async function pushWorkspacePrefs(prefsObj) {
+    if (!isSyncEnabled() || localDevicePaused || applyingRemote) return;
+    const syncId = await deriveSyncId(getSyncCode());
+    if (!syncId) return;
+    const ts = Date.now();
+    lastPrefsTs = ts;
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark' || document.documentElement.classList.contains('dark');
+    try {
+      await fetch(`${RTDB_BASE}/${syncId}/prefs.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          theme: prefsObj.theme || (isDark ? 'dark' : 'light'),
+          dynamicTheme: prefsObj.dynamicTheme !== undefined ? prefsObj.dynamicTheme : true,
+          lang: prefsObj.lang || localStorage.getItem('pixkit_lang') || 'en',
+          sourceDeviceId: getDeviceId(),
+          updatedAt: ts,
+        }),
+      });
+    } catch (_) {}
+  }
+
+  async function pullWorkspacePrefs(syncId) {
+    if (!syncId || !isSyncEnabled() || localDevicePaused) return;
+    try {
+      const r = await fetch(`${RTDB_BASE}/${syncId}/prefs.json`, { cache: 'no-store' });
+      const data = await r.json();
+      if (!data || data.sourceDeviceId === getDeviceId()) return;
+      if ((data.updatedAt || 0) <= lastPrefsTs) return;
+      lastPrefsTs = data.updatedAt;
+      applyingRemote = true;
+      try {
+        if (data.theme && typeof window.setAppTheme === 'function') {
+          const cur = (document.documentElement.getAttribute('data-theme') === 'dark' || document.documentElement.classList.contains('dark')) ? 'dark' : 'light';
+          if (cur !== data.theme) window.setAppTheme(data.theme);
+        }
+        if (typeof data.dynamicTheme === 'boolean' && typeof window.setDynamicThemeEnabled === 'function') {
+          window.setDynamicThemeEnabled(data.dynamicTheme);
+        }
+      } finally {
+        applyingRemote = false;
+      }
+    } catch (_) {}
+  }
+
+  async function savePreset(name, toolId, settings) {
+    if (!name || !toolId) return;
+    const id = `pre_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+    const entry = { id, name, toolId, settings: settings || {}, updatedAt: Date.now() };
+    cachedPresets[id] = entry;
+    try { localStorage.setItem(SYNC_PRESETS_KEY, JSON.stringify(cachedPresets)); } catch (_) {}
+    if (!isSyncEnabled() || localDevicePaused) return;
+    const syncId = await deriveSyncId(getSyncCode());
+    if (!syncId) return;
+    await fetch(`${RTDB_BASE}/${syncId}/presets/${encodeURIComponent(id)}.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(entry),
+    }).catch(() => {});
+  }
+
+  async function pullPresets(syncId) {
+    if (!syncId || !isSyncEnabled()) return;
+    try {
+      const r = await fetch(`${RTDB_BASE}/${syncId}/presets.json`, { cache: 'no-store' });
+      const data = await r.json();
+      if (data && typeof data === 'object') {
+        cachedPresets = data;
+        localStorage.setItem(SYNC_PRESETS_KEY, JSON.stringify(cachedPresets));
+      }
+    } catch (_) {}
   }
 
   async function saveReceivedBlobLocally(meta, blob) {
@@ -568,11 +828,17 @@
     if (!syncId) return;
     await pullDevices(syncId);
     await processIncomingTickets(syncId);
+    await checkIncomingHandoff(syncId);
+    await pullWorkspacePrefs(syncId);
+    await pullPresets(syncId);
   }
 
   function stopRealtime() {
     if (devicesSse) { try { devicesSse.close(); } catch (_) {} devicesSse = null; }
     if (ticketsSse) { try { ticketsSse.close(); } catch (_) {} ticketsSse = null; }
+    if (handoffSse) { try { handoffSse.close(); } catch (_) {} handoffSse = null; }
+    if (prefsSse) { try { prefsSse.close(); } catch (_) {} prefsSse = null; }
+    if (presetsSse) { try { presetsSse.close(); } catch (_) {} presetsSse = null; }
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   }
 
@@ -581,6 +847,12 @@
     updateSettingsCardUI();
     if (!isSyncEnabled()) return;
 
+    try {
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
+    } catch (_) {}
+
     const syncId = await deriveSyncId(getSyncCode());
     if (!syncId) return;
 
@@ -588,6 +860,9 @@
     if (!isSyncEnabled()) return;
     await registerCurrentDevice(syncId, true);
     await processIncomingTickets(syncId);
+    await checkIncomingHandoff(syncId);
+    await pullWorkspacePrefs(syncId);
+    await pullPresets(syncId);
 
     if (typeof EventSource === 'function') {
       try {
@@ -600,6 +875,22 @@
         const onTicket = () => processIncomingTickets(syncId);
         ticketsSse.addEventListener('put', onTicket);
         ticketsSse.addEventListener('patch', onTicket);
+
+        const myId = getDeviceId();
+        handoffSse = new EventSource(`${RTDB_BASE}/${syncId}/handoff/${encodeURIComponent(myId)}.json`);
+        const onHo = () => checkIncomingHandoff(syncId);
+        handoffSse.addEventListener('put', onHo);
+        handoffSse.addEventListener('patch', onHo);
+
+        prefsSse = new EventSource(`${RTDB_BASE}/${syncId}/prefs.json`);
+        const onPrefs = () => pullWorkspacePrefs(syncId);
+        prefsSse.addEventListener('put', onPrefs);
+        prefsSse.addEventListener('patch', onPrefs);
+
+        presetsSse = new EventSource(`${RTDB_BASE}/${syncId}/presets.json`);
+        const onPresets = () => pullPresets(syncId);
+        presetsSse.addEventListener('put', onPresets);
+        presetsSse.addEventListener('patch', onPresets);
       } catch (_) {}
     }
 
@@ -648,9 +939,11 @@
     const toggle = document.getElementById('settings-sync-toggle');
     const badge = document.getElementById('settings-sync-status-badge');
     const codeLabel = document.getElementById('settings-sync-code-text');
+    const hoBtn = document.getElementById('topbar-handoff-btn');
     const enabled = isSyncEnabled();
     const count = Object.keys(cachedDevices).length;
     if (toggle) toggle.checked = enabled;
+    if (hoBtn) hoBtn.style.display = enabled ? '' : 'none';
     if (badge) {
       badge.textContent = !enabled ? 'Off' : localDevicePaused ? 'Paused' : 'Live';
       badge.style.background = !enabled
@@ -794,12 +1087,14 @@
   function renderSyncDevicesPage() {
     wireSyncDevicesPage();
     const enabled = isSyncEnabled();
+    const code = getSyncCode();
     const masterToggle = document.getElementById('sync-page-master-toggle');
     const masterLabel = document.getElementById('sync-page-master-label');
     const codeEl = document.getElementById('sync-page-code-display');
     if (masterToggle) masterToggle.checked = enabled;
     if (masterLabel) masterLabel.textContent = enabled ? 'Syncing On' : 'Syncing Off';
-    if (codeEl) codeEl.textContent = getSyncCode();
+    if (codeEl) codeEl.textContent = code;
+    drawQrCode(document.getElementById('sync-page-qr-canvas'), code);
     renderSyncDevicesList();
   }
 
@@ -819,6 +1114,11 @@
     stopRealtime,
     isSyncEnabled,
     getSyncCode,
+    sendHandoff,
+    openHandoffMenu,
+    pushWorkspacePrefs,
+    savePreset,
+    getPresets: () => Object.values(cachedPresets),
     openDevicesPage: window.openPixKitSyncDevicesPage,
   };
 

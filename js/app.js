@@ -486,6 +486,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof showToast === 'function') {
       showToast(dynamicThemeEnabled ? 'Dynamic Image Theme enabled' : 'Restored default PixKit theme');
     }
+    window.PixKitSync?.pushWorkspacePrefs?.({ dynamicTheme: dynamicThemeEnabled });
   };
 
   window.setDynamicThemeMode = function (mode) {
@@ -3247,6 +3248,9 @@ document.addEventListener('DOMContentLoaded', () => {
   window.setAppTheme = function (themeName) {
     applyTheme(themeName);
     updateSettingsThemeUI();
+    window.PixKitSync?.pushWorkspacePrefs?.({
+      theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
+    });
   };
 
   function updateSettingsThemeUI() {
@@ -3994,6 +3998,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   </button>
                 ` : ''}
                 <span class="recent-time-ago">${timeStr}</span>
+                ${file.syncedFrom ? `<span class="recent-cat-badge" style="background:rgba(16,185,129,0.12);color:#059669;font-size:10px;">From ${escapeDockHtml(file.syncedFrom)}</span>` : ''}
                 ${!canResume && !isVideoDoc ? '<span class="recent-cat-badge" style="background:var(--soft); color:var(--muted); font-size:9.5px; border:1px solid var(--line);" title="Older file archived to optimize browser memory">Download Only</span>' : ''}
               </div>
               <button class="recent-card-delete-btn" onclick="deleteRecentFileItem('${escapeDockHtml(file.name)}', event)" title="Remove from recents" aria-label="Remove ${escapeDockHtml(file.name)} from history">✕</button>

@@ -158,6 +158,11 @@
         </button>
 
         <!-- 1-Click Share Studio Button (desktop only) -->
+        <button class="shortcuts-toggle-btn desktop-only-btn" id="topbar-handoff-btn" onclick="PixKitSync && PixKitSync.openHandoffMenu(this)" title="Continue editing on another linked device" aria-label="Send to Linked Device" style="display:none;">
+          <i class="fa-solid fa-paper-plane" style="font-size: 12px; color: var(--accent-olive);"></i>
+          <span class="shortcuts-btn-text">Send to Device</span>
+        </button>
+
         <button class="shortcuts-toggle-btn desktop-only-btn" onclick="sharePixKitStudio()" title="Share PixKit (Copy Link / Share to Apps)" aria-label="Share PixKit Studio">
           <i class="fa-solid fa-share-nodes" style="font-size: 13px; color: var(--muted);"></i>
           <span class="shortcuts-btn-text">Share</span>
@@ -1442,12 +1447,15 @@
             </div>
             <div class="settings-card-body">
               <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between;">
-                <div>
-                  <div style="font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Your Sync Code</div>
-                  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;">
-                    <span id="sync-page-code-display" style="font-family:var(--font-display);font-size:20px;font-weight:800;letter-spacing:.06em;color:var(--ink);">PIX-0000-0000</span>
-                    <button type="button" class="settings-action-btn" id="sync-page-copy-btn">Copy</button>
-                    <button type="button" class="settings-action-btn" id="sync-page-regen-btn">New Code</button>
+                <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+                  <canvas id="sync-page-qr-canvas" width="96" height="96" style="border-radius:12px;border:1px solid var(--line);background:#fff;flex-shrink:0;"></canvas>
+                  <div>
+                    <div style="font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Your Sync Code</div>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;">
+                      <span id="sync-page-code-display" style="font-family:var(--font-display);font-size:20px;font-weight:800;letter-spacing:.06em;color:var(--ink);">PIX-0000-0000</span>
+                      <button type="button" class="settings-action-btn" id="sync-page-copy-btn">Copy</button>
+                      <button type="button" class="settings-action-btn" id="sync-page-regen-btn">New Code</button>
+                    </div>
                   </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:260px;max-width:400px;">
@@ -7127,7 +7135,8 @@
   <script src="js/pixkit-remote.js?v=2.0"></script>
   <script src="js/engine.js?v=2.6"></script>
   <script src="js/app.js?v=8.60"></script>
-  <script src="js/pixkit-sync.js?v=1.5"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="js/pixkit-sync.js?v=1.6"></script>
   <script src="js/upscaler-onnx.js?v=1.1"></script>
   <script src="js/upscaler-ui.js?v=1.1"></script>
   <script src="js/video-upscaler.js?v=1.0"></script>
