@@ -2248,7 +2248,23 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
           } else {
             await handleImageFile(file);
-            if (!activeTool) window.showView('edit');
+            const rawTool = String(record.originTool || '').toLowerCase();
+            let targetTool = 'resize';
+            if (rawTool.includes('crop')) targetTool = 'crop';
+            else if (rawTool.includes('rotate') || rawTool.includes('flip')) targetTool = 'rotate';
+            else if (rawTool.includes('compress')) targetTool = 'compress';
+            else if (rawTool.includes('adjust')) targetTool = 'adjust';
+            else if (rawTool.includes('filter')) targetTool = 'filters';
+            else if (rawTool.includes('blur')) targetTool = 'blur';
+            else if (rawTool.includes('draw')) targetTool = 'draw';
+            else if (rawTool.includes('text')) targetTool = 'text';
+            else if (rawTool.includes('upscale')) targetTool = 'upscale';
+            else if (rawTool.includes('heic')) targetTool = 'convert-heic';
+            else if (rawTool.includes('svg')) targetTool = 'convert-svg';
+            else if (rawTool.includes('ico')) targetTool = 'convert-ico';
+            else if (rawTool.includes('base64')) targetTool = 'convert-base64';
+            else if (rawTool.includes('convert') || rawTool.includes('format')) targetTool = 'convert-format';
+            if (!activeTool) window.openToolWorkspace(targetTool);
             showToast(`Loaded ${name} into editor`);
             return;
           }
