@@ -13,6 +13,16 @@
   const ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    {
+      urls: 'turn:openrelay.metered.ca:80',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
+    {
+      urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
   ];
 
   let devicesSse = null;
@@ -496,10 +506,22 @@
       const owners = t.owners || {};
       const neededBy = t.neededBy || {};
       if (owners[myId] && neededBy[peerId]) {
-        const onlineOwners = Object.keys(owners)
-          .filter((oid) => owners[oid] && cachedDevices[oid] && !cachedDevices[oid].paused && cachedDevices[oid].online)
-          .sort();
-        if (!onlineOwners.length || onlineOwners[0] === myId) {
+        // Origin-first seeder: creator seeds first if online; otherwise lowest-ID online owner
+        const creatorOnline =
+          t.creatorId &&
+          owners[t.creatorId] &&
+          cachedDevices[t.creatorId] &&
+          !cachedDevices[t.creatorId].paused &&
+          cachedDevices[t.creatorId].online;
+        const canSeed = creatorOnline
+          ? t.creatorId === myId
+          : (() => {
+              const onlineOwners = Object.keys(owners)
+                .filter((oid) => owners[oid] && cachedDevices[oid] && !cachedDevices[oid].paused && cachedDevices[oid].online)
+                .sort();
+              return !onlineOwners.length || onlineOwners[0] === myId;
+            })();
+        if (canSeed) {
           const blob = await resolveOwnedBlob(tid, t.name);
           if (blob) ticketsToSend.push({ ticket: t, id: tid, blob });
         }
@@ -694,11 +716,8 @@
       });
 
       const seenIce = new Set();
-      const pollIce = setInterval(async () => {
-        if (pc.signalingState === 'closed') {
-          clearInterval(pollIce);
-          return;
-        }
+      const checkOfferIce = async () => {
+        if (pc.signalingState === 'closed') return;
         try {
           const r = await fetch(`${callUrl}/offerCandidates.json`, { cache: 'no-store' });
           const cands = await r.json();
@@ -711,9 +730,20 @@
             }
           }
         } catch (_) {}
-      }, 600);
+      };
+      pendingSdpCallbacks.set(callKey, checkOfferIce);
+      checkOfferIce();
+      const pollIce = setInterval(() => {
+        if (pc.signalingState === 'closed' || pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+          clearInterval(pollIce);
+          pendingSdpCallbacks.delete(callKey);
+          return;
+        }
+        checkOfferIce();
+      }, 200);
     } catch (_) {
       clearTimeout(timeout);
+      pendingSdpCallbacks.delete(callKey);
       cleanup();
     }
   }
@@ -816,6 +846,7 @@
       size: blob.size || 0,
       mimeType: blob.type || 'image/png',
       timestamp: ts,
+      creatorId: myId,
       owners: { [myId]: true },
       neededBy,
     };
