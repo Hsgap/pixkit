@@ -8,7 +8,8 @@
   const SYNC_DEVICE_ID_KEY = 'pixkit_sync_device_id_v1';
   const SYNC_SEEN_KEY = 'pixkit_sync_seen_v1';
   const SYNC_LOCAL_OWNED_KEY = 'pixkit_sync_owned_v1';
-  const CHUNK_SIZE = 32 * 1024;
+  const CHUNK_SIZE = 64 * 1024;
+  const BUFFER_HIGH_WATER = 2 * 1024 * 1024;
   const ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
@@ -26,6 +27,8 @@
   let pageWired = false;
 
   const activePeers = new Map();
+  const warmChannels = new Map(); // peerId -> { pc, dc }
+  const pendingSdpCallbacks = new Map(); // callKey -> fn
   const ownedBlobs = new Map(); // imageId -> Blob
 
   function isDesktopRuntime() {
@@ -450,9 +453,38 @@
     return `${senderId}__to__${receiverId}`;
   }
 
+  async function streamEntriesOnChannel(dc, entries) {
+    for (const entry of entries) {
+      const t = entry.ticket;
+      const buf = await entry.blob.arrayBuffer();
+      dc.send(
+        JSON.stringify({
+          type: 'meta',
+          id: entry.id,
+          name: t.name,
+          category: t.category,
+          originTool: t.originTool,
+          operation: t.operation,
+          width: t.width,
+          height: t.height,
+          size: buf.byteLength,
+          mimeType: entry.blob.type || t.mimeType || 'image/png',
+          timestamp: t.timestamp,
+          deviceLabel: getDeviceLabel(),
+        })
+      );
+      for (let offset = 0; offset < buf.byteLength; offset += CHUNK_SIZE) {
+        while (dc.bufferedAmount > BUFFER_HIGH_WATER) {
+          await new Promise((r) => setTimeout(r, 5));
+        }
+        dc.send(buf.slice(offset, offset + CHUNK_SIZE));
+      }
+      dc.send(JSON.stringify({ type: 'eof', id: entry.id }));
+    }
+  }
+
   async function seedTicketsToPeer(syncId, peerId) {
     if (!syncId || !peerId || localDevicePaused || !isSyncEnabled()) return;
-    if (activePeers.has(peerId)) return;
 
     const peer = cachedDevices[peerId];
     if (!peer || peer.removed || peer.paused || !peer.online) return;
@@ -464,7 +496,6 @@
       const owners = t.owners || {};
       const neededBy = t.neededBy || {};
       if (owners[myId] && neededBy[peerId]) {
-        // Deterministic seeder election: lowest lexicographical online owner seeds first
         const onlineOwners = Object.keys(owners)
           .filter((oid) => owners[oid] && cachedDevices[oid] && !cachedDevices[oid].paused && cachedDevices[oid].online)
           .sort();
@@ -475,6 +506,19 @@
       }
     }
     if (!ticketsToSend.length) return;
+
+    // Fast path: reuse already-open warm DataChannel (< 100ms)
+    const warm = warmChannels.get(peerId);
+    if (warm && warm.dc && warm.dc.readyState === 'open') {
+      try {
+        await streamEntriesOnChannel(warm.dc, ticketsToSend);
+        return;
+      } catch (_) {
+        warmChannels.delete(peerId);
+      }
+    }
+
+    if (activePeers.has(peerId)) return;
     if (typeof RTCPeerConnection !== 'function') return;
 
     const callKey = getCallKey(myId, peerId);
@@ -484,10 +528,14 @@
 
     const cleanup = async () => {
       activePeers.delete(peerId);
+      warmChannels.delete(peerId);
+      pendingSdpCallbacks.delete(callKey);
       try { pc.close(); } catch (_) {}
       try { await fetch(`${callUrl}.json`, { method: 'DELETE' }); } catch (_) {}
     };
-    const timeout = setTimeout(cleanup, 45000);
+    const connectTimeout = setTimeout(() => {
+      if (!warmChannels.has(peerId)) cleanup();
+    }, 30000);
 
     try {
       await fetch(`${callUrl}.json`, { method: 'DELETE' }).catch(() => {});
@@ -501,6 +549,12 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(e.candidate.toJSON()),
           }).catch(() => {});
+        }
+      };
+
+      pc.oniceconnectionstatechange = () => {
+        if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed' || pc.iceConnectionState === 'disconnected') {
+          cleanup();
         }
       };
 
@@ -519,11 +573,8 @@
 
       let answered = false;
       const seenRemoteIce = new Set();
-      const pollAnswer = setInterval(async () => {
-        if (pc.signalingState === 'closed') {
-          clearInterval(pollAnswer);
-          return;
-        }
+      const checkAnswerAndIce = async () => {
+        if (pc.signalingState === 'closed') return;
         try {
           const r = await fetch(`${callUrl}.json`, { cache: 'no-store' });
           const data = await r.json();
@@ -541,57 +592,29 @@
             }
           }
         } catch (_) {}
-      }, 600);
+      };
+      pendingSdpCallbacks.set(callKey, checkAnswerAndIce);
+      const pollAnswer = setInterval(checkAnswerAndIce, 250);
 
       dc.onopen = async () => {
         clearInterval(pollAnswer);
+        clearTimeout(connectTimeout);
+        pendingSdpCallbacks.delete(callKey);
+        activePeers.delete(peerId);
+        warmChannels.set(peerId, { pc, dc });
         try {
-          for (const entry of ticketsToSend) {
-            const t = entry.ticket;
-            const buf = await entry.blob.arrayBuffer();
-            dc.send(
-              JSON.stringify({
-                type: 'meta',
-                id: entry.id,
-                name: t.name,
-                category: t.category,
-                originTool: t.originTool,
-                operation: t.operation,
-                width: t.width,
-                height: t.height,
-                size: buf.byteLength,
-                mimeType: entry.blob.type || t.mimeType || 'image/png',
-                timestamp: t.timestamp,
-                deviceLabel: getDeviceLabel(),
-              })
-            );
-            for (let offset = 0; offset < buf.byteLength; offset += CHUNK_SIZE) {
-              while (dc.bufferedAmount > 512 * 1024) {
-                await new Promise((r) => setTimeout(r, 25));
-              }
-              dc.send(buf.slice(offset, offset + CHUNK_SIZE));
-            }
-            dc.send(JSON.stringify({ type: 'eof', id: entry.id }));
-          }
+          await streamEntriesOnChannel(dc, ticketsToSend);
         } catch (_) {
-          clearTimeout(timeout);
           cleanup();
         }
       };
 
-      dc.onmessage = (ev) => {
-        if (typeof ev.data !== 'string') return;
-        try {
-          const msg = JSON.parse(ev.data);
-          if (msg.type === 'done') {
-            clearInterval(pollAnswer);
-            clearTimeout(timeout);
-            cleanup();
-          }
-        } catch (_) {}
+      dc.onclose = () => {
+        clearInterval(pollAnswer);
+        cleanup();
       };
     } catch (_) {
-      clearTimeout(timeout);
+      clearTimeout(connectTimeout);
       cleanup();
     }
   }
@@ -839,6 +862,11 @@
     if (webrtcSse) { try { webrtcSse.close(); } catch (_) {} webrtcSse = null; }
     if (signalsSse) { try { signalsSse.close(); } catch (_) {} signalsSse = null; }
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    warmChannels.forEach((w) => { try { w.pc.close(); } catch (_) {} });
+    warmChannels.clear();
+    activePeers.forEach((pc) => { try { pc.close(); } catch (_) {} });
+    activePeers.clear();
+    pendingSdpCallbacks.clear();
   }
 
   async function startRealtime() {
@@ -873,7 +901,10 @@
         ticketsSse.addEventListener('patch', onTicket);
 
         webrtcSse = new EventSource(`${RTDB_BASE}/${syncId}/webrtc.json`);
-        const onRtc = () => checkWebrtcOffers(syncId);
+        const onRtc = () => {
+          pendingSdpCallbacks.forEach((fn) => fn());
+          checkWebrtcOffers(syncId);
+        };
         webrtcSse.addEventListener('put', onRtc);
         webrtcSse.addEventListener('patch', onRtc);
 
