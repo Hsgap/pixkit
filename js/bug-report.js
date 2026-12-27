@@ -3,7 +3,51 @@
 
   const RTDB_BUG_REPORTS_URL =
     'https://pixkit-a7862-default-rtdb.asia-southeast1.firebasedatabase.app/bug_reports.json';
+  const RTDB_BUG_STATUS_BASE =
+    'https://pixkit-a7862-default-rtdb.asia-southeast1.firebasedatabase.app/bug_status';
   const FORMSUBMIT_URL = 'https://formsubmit.co/ajax/support@pixkit.site';
+  const BUG_HISTORY_KEY = 'pixkit_bug_history_v1';
+
+  function isDesktopRuntime() {
+    return Boolean(
+      window.__TAURI__ ||
+        window.__TAURI_INTERNALS__ ||
+        document.documentElement.classList.contains('pixkit-desktop')
+    );
+  }
+
+  async function getDesktopAppVersion() {
+    try {
+      const fn = window.__TAURI__ && window.__TAURI__.app && window.__TAURI__.app.getVersion;
+      if (typeof fn === 'function') return await fn();
+    } catch (_) {}
+    return '1.0.14';
+  }
+
+  function sendDesktopNotification(title, body) {
+    try {
+      if (!('Notification' in window)) return;
+      if (Notification.permission === 'granted') {
+        new Notification(title, { body });
+      } else if (Notification.permission === 'default') {
+        Notification.requestPermission().then((p) => {
+          if (p === 'granted') new Notification(title, { body });
+        });
+      }
+    } catch (_) {}
+  }
+
+  function saveLocalBugLog(entry) {
+    try {
+      const raw = localStorage.getItem(BUG_HISTORY_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      const arr = Array.isArray(list) ? list : [];
+      arr.unshift(entry);
+      if (arr.length > 50) arr.length = 50;
+      localStorage.setItem(BUG_HISTORY_KEY, JSON.stringify(arr));
+      window.dispatchEvent(new CustomEvent('pixkit-bug-logged', { detail: entry }));
+    } catch (_) {}
+  }
 
   const CATEGORIES = ['Crash / Freeze', 'Wrong Output', 'Too Slow', 'UI Glitch', 'Other'];
   const CATEGORY_SLUG = (label) =>
@@ -470,6 +514,9 @@
 
       try {
         const diag = await collectWebDiagnostics();
+        const isDesk = isDesktopRuntime();
+        const platformVal = isDesk ? 'desktop' : 'web';
+        const appVer = isDesk ? await getDesktopAppVersion() : diag.appVersion;
         const now = Date.now();
         const dateStr = new Date(now).toISOString().slice(0, 16).replace('T', ' ');
 
@@ -478,8 +525,8 @@
           category,
           email: cleanEmail,
           message: cleanMessage,
-          platform: 'web',
-          appVersion: diag.appVersion,
+          platform: platformVal,
+          appVersion: appVer,
           device: diag.device,
           browser: diag.browser,
           os: diag.os,
@@ -500,11 +547,14 @@
           rtdbPayload.screenshot = activeScreenshotDataUrl;
         }
 
+        const subjectPrefix = isDesk ? '[PixKit Desktop Bug]' : '[PixKit Web Bug]';
+        const topicPrefix = isDesk ? '[Desktop Bug]' : '[Web Bug]';
         const formSummary = [
           `Tool: ${chosenTool}`,
           `Category: ${category}`,
           `Email: ${cleanEmail}`,
-          `Browser & OS: ${diag.browser} · ${diag.os}`,
+          `Platform: ${isDesk ? `Desktop App v${appVer}` : 'Web Studio'}`,
+          `OS & Engine: ${diag.os} · ${diag.browser}`,
           `Viewport: ${diag.viewport} · Screen ${diag.screenRes}`,
           `GPU: ${diag.gpuName} (${diag.gpuApi})`,
           `CPU / RAM: ${diag.cpuCores || '?'} cores (${diag.cpuName}) · ${diag.totalRam}`,
@@ -522,8 +572,8 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify({
-              _subject: `[PixKit Web Bug] ${chosenTool} — ${category}`,
-              topic: `[Web Bug] ${chosenTool} — ${category}`,
+              _subject: `${subjectPrefix} ${chosenTool} — ${category}`,
+              topic: `${topicPrefix} ${chosenTool} — ${category}`,
               sender: cleanEmail,
               message: formSummary,
               date: dateStr,
@@ -531,11 +581,58 @@
           }),
         ]);
 
-        const ok =
-          (rtdbRes.status === 'fulfilled' && rtdbRes.value.ok) ||
-          (formRes.status === 'fulfilled' && formRes.value.ok);
+        let rtdbOk = false;
+        let rtdbId = '';
+        if (rtdbRes.status === 'fulfilled' && rtdbRes.value.ok) {
+          rtdbOk = true;
+          try {
+            const j = await rtdbRes.value.json();
+            if (j && j.name) rtdbId = String(j.name);
+          } catch (_) {}
+        }
+        const formOk = formRes.status === 'fulfilled' && formRes.value.ok;
+        const ok = rtdbOk || formOk;
 
         if (!ok) throw new Error('Network error while sending bug report.');
+
+        if (rtdbOk && rtdbId) {
+          fetch(`${RTDB_BUG_STATUS_BASE}/${rtdbId}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ status: 'open', tool: chosenTool, updatedAt: now }),
+          }).catch(() => {});
+        }
+
+        saveLocalBugLog({
+          id: rtdbId || `local-${now}`,
+          tool: chosenTool,
+          category,
+          email: cleanEmail,
+          message: cleanMessage,
+          appVersion: appVer,
+          device: diag.device,
+          browser: diag.browser,
+          os: diag.os,
+          viewport: diag.viewport,
+          cpuName: diag.cpuName,
+          cpuCores: diag.cpuCores,
+          gpuName: diag.gpuName,
+          gpuApi: diag.gpuApi,
+          totalRam: diag.totalRam,
+          hasScreenshot: Boolean(activeScreenshotDataUrl),
+          rtdbSynced: rtdbOk,
+          emailForwarded: formOk,
+          adminStatus: 'open',
+          timestamp: now,
+          date: dateStr,
+        });
+
+        if (isDesk) {
+          sendDesktopNotification(
+            `Bug Reported · ${chosenTool}`,
+            `Your bug has been reported.\nFor any further info, you'll get updates on ${cleanEmail}.`
+          );
+        }
 
         statusBox.className = 'bug-submit-status is-success';
         statusBox.textContent = '✓ Bug report sent! Thank you for helping improve PixKit.';
