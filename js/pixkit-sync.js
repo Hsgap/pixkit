@@ -7,16 +7,26 @@
   const SYNC_CODE_KEY = 'pixkit_sync_code_v1';
   const SYNC_DEVICE_ID_KEY = 'pixkit_sync_device_id_v1';
   const SYNC_SEEN_KEY = 'pixkit_sync_seen_v1';
-  const MAX_REMOTE_ITEMS = 10;
-  const MAX_SYNC_DATAURL_CHARS = 1400000;
+  const SYNC_LOCAL_OWNED_KEY = 'pixkit_sync_owned_v1';
+  const CHUNK_SIZE = 32 * 1024;
+  const ICE_SERVERS = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+  ];
 
-  let sseSource = null;
   let devicesSse = null;
+  let ticketsSse = null;
+  let webrtcSse = null;
+  let signalsSse = null;
   let pollTimer = null;
   let applyingRemote = false;
   let localDevicePaused = false;
   let cachedDevices = {};
+  let cachedTickets = {};
   let pageWired = false;
+
+  const activePeers = new Map();
+  const ownedBlobs = new Map(); // imageId -> Blob
 
   function isDesktopRuntime() {
     return Boolean(
@@ -128,8 +138,30 @@
     try {
       const list = Array.from(getSeenIds());
       if (!list.includes(id)) list.unshift(id);
-      if (list.length > 60) list.length = 60;
+      if (list.length > 80) list.length = 80;
       localStorage.setItem(SYNC_SEEN_KEY, JSON.stringify(list));
+    } catch (_) {}
+  }
+
+  function readOwnedMap() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SYNC_LOCAL_OWNED_KEY) || '{}');
+      return raw && typeof raw === 'object' ? raw : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function recordOwnedLocal(imageId, name) {
+    if (!imageId || !name) return;
+    try {
+      const map = readOwnedMap();
+      map[imageId] = name;
+      const keys = Object.keys(map);
+      if (keys.length > 25) {
+        keys.slice(0, keys.length - 25).forEach((k) => delete map[k]);
+      }
+      localStorage.setItem(SYNC_LOCAL_OWNED_KEY, JSON.stringify(map));
     } catch (_) {}
   }
 
@@ -151,63 +183,6 @@
     const hr = Math.floor(min / 60);
     if (hr < 24) return `${hr}h ago`;
     return `${Math.floor(hr / 24)}d ago`;
-  }
-
-  function blobToCompressedDataUrls(blob) {
-    return new Promise((resolve, reject) => {
-      if (!blob || !blob.type?.startsWith('image/')) {
-        reject(new Error('Only image files are synced'));
-        return;
-      }
-      const url = URL.createObjectURL(blob);
-      const img = new Image();
-      img.onload = () => {
-        URL.revokeObjectURL(url);
-        const w = img.naturalWidth || img.width || 1;
-        const h = img.naturalHeight || img.height || 1;
-
-        const thumbScale = Math.min(1, 240 / Math.max(w, h));
-        const tc = document.createElement('canvas');
-        tc.width = Math.max(1, Math.round(w * thumbScale));
-        tc.height = Math.max(1, Math.round(h * thumbScale));
-        tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
-        const thumbDataUrl = tc.toDataURL('image/jpeg', 0.72);
-
-        const maxDim = Math.max(w, h) > 2048 ? 2048 : Math.max(w, h);
-        const scale = Math.min(1, maxDim / Math.max(w, h));
-        const fc = document.createElement('canvas');
-        fc.width = Math.max(1, Math.round(w * scale));
-        fc.height = Math.max(1, Math.round(h * scale));
-        fc.getContext('2d').drawImage(img, 0, 0, fc.width, fc.height);
-
-        let fileDataUrl = fc.toDataURL('image/webp', 0.86);
-        let mimeType = 'image/webp';
-        if (!fileDataUrl.startsWith('data:image/webp') || fileDataUrl.length > MAX_SYNC_DATAURL_CHARS) {
-          fileDataUrl = fc.toDataURL('image/jpeg', 0.84);
-          mimeType = 'image/jpeg';
-        }
-        if (fileDataUrl.length > MAX_SYNC_DATAURL_CHARS) {
-          fileDataUrl = fc.toDataURL('image/jpeg', 0.68);
-        }
-        resolve({
-          thumbDataUrl,
-          fileDataUrl,
-          mimeType,
-          width: fc.width,
-          height: fc.height,
-        });
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error('Could not decode image for sync'));
-      };
-      img.src = url;
-    });
-  }
-
-  async function dataUrlToBlob(dataUrl) {
-    const res = await fetch(dataUrl);
-    return await res.blob();
   }
 
   function showSyncToast(msg) {
@@ -233,7 +208,50 @@
     } catch (_) {}
   }
 
-  async function registerCurrentDevice(syncId) {
+  function makeThumbDataUrl(blob) {
+    return new Promise((resolve) => {
+      try {
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const w = img.naturalWidth || img.width || 1;
+          const h = img.naturalHeight || img.height || 1;
+          const s = Math.min(1, 200 / Math.max(w, h));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(w * s));
+          c.height = Math.max(1, Math.round(h * s));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', 0.7));
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve(null);
+        };
+        img.src = url;
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function resolveOwnedBlob(imageId, fallbackName) {
+    if (ownedBlobs.has(imageId)) return ownedBlobs.get(imageId);
+    const name = readOwnedMap()[imageId] || fallbackName;
+    if (name && typeof PixKitStorage !== 'undefined' && typeof PixKitStorage.getRecentFile === 'function') {
+      try {
+        const rec = await PixKitStorage.getRecentFile(name);
+        if (rec && rec.activeBlob) {
+          ownedBlobs.set(imageId, rec.activeBlob);
+          return rec.activeBlob;
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  // Device Presence
+  async function registerCurrentDevice(syncId, online = true) {
     if (!syncId || !isSyncEnabled()) return;
     const devId = getDeviceId();
     const existing = cachedDevices[devId];
@@ -246,8 +264,7 @@
     if (isDesktopRuntime()) {
       try {
         const fn = window.__TAURI__?.app?.getVersion;
-        if (typeof fn === 'function') appVer = 'Desktop v' + (await fn());
-        else appVer = 'Desktop Studio';
+        appVer = typeof fn === 'function' ? 'Desktop v' + (await fn()) : 'Desktop Studio';
       } catch (_) {
         appVer = 'Desktop Studio';
       }
@@ -260,6 +277,7 @@
       appVersion: appVer,
       paused,
       removed: false,
+      online: Boolean(online),
       lastSeen: Date.now(),
     };
     try {
@@ -267,18 +285,33 @@
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
+        keepalive: !online,
       });
       cachedDevices[devId] = payload;
       renderSyncDevicesList();
     } catch (_) {}
   }
 
+  async function sendSyncRequestSignal(syncId) {
+    if (!syncId || !isSyncEnabled() || localDevicePaused) return;
+    const devId = getDeviceId();
+    try {
+      await fetch(`${RTDB_BASE}/${syncId}/signals/${encodeURIComponent(devId)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'sync_request', from: devId, ts: Date.now() }),
+      });
+    } catch (_) {}
+  }
+
   function handleSelfRemoved() {
     localDevicePaused = false;
     cachedDevices = {};
+    cachedTickets = {};
     try {
       localStorage.setItem(SYNC_ENABLED_KEY, '0');
       localStorage.setItem(SYNC_CODE_KEY, generateSyncCode());
+      localStorage.removeItem(SYNC_LOCAL_OWNED_KEY);
     } catch (_) {}
     stopRealtime();
     updateSettingsCardUI();
@@ -314,8 +347,54 @@
     try {
       const res = await fetch(`${RTDB_BASE}/${syncId}/devices.json`, { cache: 'no-store' });
       if (!res.ok) return;
+      processDevicesSnapshot((await res.json()) || {});
+    } catch (_) {}
+  }
+
+  async function pullTickets(syncId) {
+    if (!syncId) return;
+    try {
+      const res = await fetch(`${RTDB_BASE}/${syncId}/tickets.json`, { cache: 'no-store' });
+      if (!res.ok) return;
       const data = await res.json();
-      processDevicesSnapshot(data || {});
+      cachedTickets = data && typeof data === 'object' ? data : {};
+      await expireCompletedTickets(syncId);
+    } catch (_) {}
+  }
+
+  async function expireCompletedTickets(syncId) {
+    for (const [tid, t] of Object.entries(cachedTickets)) {
+      if (!t || typeof t !== 'object') continue;
+      const neededMap = t.neededBy && typeof t.neededBy === 'object' ? t.neededBy : {};
+      const activeNeeded = Object.keys(neededMap).filter(
+        (devId) => neededMap[devId] && cachedDevices[devId] && !cachedDevices[devId].removed
+      );
+      if (activeNeeded.length === 0) {
+        delete cachedTickets[tid];
+        fetch(`${RTDB_BASE}/${syncId}/tickets/${encodeURIComponent(tid)}.json`, {
+          method: 'DELETE',
+        }).catch(() => {});
+      }
+    }
+  }
+
+  async function markTicketDeliveredToMe(syncId, imageId) {
+    const myId = getDeviceId();
+    try {
+      await fetch(
+        `${RTDB_BASE}/${syncId}/tickets/${encodeURIComponent(imageId)}/owners/${encodeURIComponent(myId)}.json`,
+        { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: 'true' }
+      );
+      await fetch(
+        `${RTDB_BASE}/${syncId}/tickets/${encodeURIComponent(imageId)}/neededBy/${encodeURIComponent(myId)}.json`,
+        { method: 'DELETE' }
+      );
+      if (cachedTickets[imageId]) {
+        if (!cachedTickets[imageId].owners) cachedTickets[imageId].owners = {};
+        cachedTickets[imageId].owners[myId] = true;
+        if (cachedTickets[imageId].neededBy) delete cachedTickets[imageId].neededBy[myId];
+      }
+      await expireCompletedTickets(syncId);
     } catch (_) {}
   }
 
@@ -330,6 +409,10 @@
       });
       if (targetDeviceId === getDeviceId()) {
         localDevicePaused = Boolean(paused);
+        if (!paused) {
+          await sendSyncRequestSignal(syncId);
+          seedNeededPeers(syncId);
+        }
       }
       if (cachedDevices[targetDeviceId]) {
         cachedDevices[targetDeviceId].paused = Boolean(paused);
@@ -346,124 +429,332 @@
       await fetch(`${RTDB_BASE}/${syncId}/devices/${encodeURIComponent(targetDeviceId)}.json`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ removed: true, paused: true, lastSeen: Date.now() }),
+        body: JSON.stringify({ removed: true, paused: true, online: false, lastSeen: Date.now() }),
       });
       delete cachedDevices[targetDeviceId];
       if (targetDeviceId === getDeviceId()) {
         handleSelfRemoved();
       } else {
+        await expireCompletedTickets(syncId);
         renderSyncDevicesList();
         showSyncToast('Device removed from sync');
       }
     } catch (_) {}
   }
 
-  async function importRemoteItem(item) {
-    if (!item || !item.id || !item.name || !item.fileDataUrl) return false;
-    const myDevId = getDeviceId();
-    if (item.sourceDeviceId === myDevId) return false;
-    const seen = getSeenIds();
-    if (seen.has(item.id)) return false;
+  // =========================================================================
+  // MESH WEBRTC P2P TRANSFER ENGINE (Any Online Owner -> Needed Peers)
+  // =========================================================================
 
-    markSeenId(item.id);
+  function getCallKey(senderId, receiverId) {
+    return `${senderId}__to__${receiverId}`;
+  }
+
+  async function seedTicketsToPeer(syncId, peerId) {
+    if (!syncId || !peerId || localDevicePaused || !isSyncEnabled()) return;
+    if (activePeers.has(peerId)) return;
+
+    const peer = cachedDevices[peerId];
+    if (!peer || peer.removed || peer.paused || !peer.online) return;
+
+    const myId = getDeviceId();
+    const ticketsToSend = [];
+    for (const [tid, t] of Object.entries(cachedTickets)) {
+      if (!t || typeof t !== 'object') continue;
+      const owners = t.owners || {};
+      const neededBy = t.neededBy || {};
+      if (owners[myId] && neededBy[peerId]) {
+        // Deterministic seeder election: lowest lexicographical online owner seeds first
+        const onlineOwners = Object.keys(owners)
+          .filter((oid) => owners[oid] && cachedDevices[oid] && !cachedDevices[oid].paused && cachedDevices[oid].online)
+          .sort();
+        if (!onlineOwners.length || onlineOwners[0] === myId) {
+          const blob = await resolveOwnedBlob(tid, t.name);
+          if (blob) ticketsToSend.push({ ticket: t, id: tid, blob });
+        }
+      }
+    }
+    if (!ticketsToSend.length) return;
+    if (typeof RTCPeerConnection !== 'function') return;
+
+    const callKey = getCallKey(myId, peerId);
+    const callUrl = `${RTDB_BASE}/${syncId}/webrtc/${encodeURIComponent(callKey)}`;
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    activePeers.set(peerId, pc);
+
+    const cleanup = async () => {
+      activePeers.delete(peerId);
+      try { pc.close(); } catch (_) {}
+      try { await fetch(`${callUrl}.json`, { method: 'DELETE' }); } catch (_) {}
+    };
+    const timeout = setTimeout(cleanup, 45000);
+
     try {
-      const blob = await dataUrlToBlob(item.fileDataUrl);
+      await fetch(`${callUrl}.json`, { method: 'DELETE' }).catch(() => {});
+      const dc = pc.createDataChannel('pixkit-sync', { ordered: true });
+      dc.binaryType = 'arraybuffer';
+
+      pc.onicecandidate = (e) => {
+        if (e.candidate) {
+          fetch(`${callUrl}/offerCandidates.json`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(e.candidate.toJSON()),
+          }).catch(() => {});
+        }
+      };
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await fetch(`${callUrl}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: myId,
+          to: peerId,
+          offer: { type: offer.type, sdp: offer.sdp },
+          ts: Date.now(),
+        }),
+      });
+
+      let answered = false;
+      const seenRemoteIce = new Set();
+      const pollAnswer = setInterval(async () => {
+        if (pc.signalingState === 'closed') {
+          clearInterval(pollAnswer);
+          return;
+        }
+        try {
+          const r = await fetch(`${callUrl}.json`, { cache: 'no-store' });
+          const data = await r.json();
+          if (!data) return;
+          if (!answered && data.answer && data.answer.sdp) {
+            answered = true;
+            await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+          }
+          if (data.answerCandidates && pc.remoteDescription) {
+            for (const [k, c] of Object.entries(data.answerCandidates)) {
+              if (!seenRemoteIce.has(k) && c) {
+                seenRemoteIce.add(k);
+                await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+              }
+            }
+          }
+        } catch (_) {}
+      }, 600);
+
+      dc.onopen = async () => {
+        clearInterval(pollAnswer);
+        try {
+          for (const entry of ticketsToSend) {
+            const t = entry.ticket;
+            const buf = await entry.blob.arrayBuffer();
+            dc.send(
+              JSON.stringify({
+                type: 'meta',
+                id: entry.id,
+                name: t.name,
+                category: t.category,
+                originTool: t.originTool,
+                operation: t.operation,
+                width: t.width,
+                height: t.height,
+                size: buf.byteLength,
+                mimeType: entry.blob.type || t.mimeType || 'image/png',
+                timestamp: t.timestamp,
+                deviceLabel: getDeviceLabel(),
+              })
+            );
+            for (let offset = 0; offset < buf.byteLength; offset += CHUNK_SIZE) {
+              while (dc.bufferedAmount > 512 * 1024) {
+                await new Promise((r) => setTimeout(r, 25));
+              }
+              dc.send(buf.slice(offset, offset + CHUNK_SIZE));
+            }
+            dc.send(JSON.stringify({ type: 'eof', id: entry.id }));
+          }
+        } catch (_) {
+          clearTimeout(timeout);
+          cleanup();
+        }
+      };
+
+      dc.onmessage = (ev) => {
+        if (typeof ev.data !== 'string') return;
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'done') {
+            clearInterval(pollAnswer);
+            clearTimeout(timeout);
+            cleanup();
+          }
+        } catch (_) {}
+      };
+    } catch (_) {
+      clearTimeout(timeout);
+      cleanup();
+    }
+  }
+
+  async function acceptIncomingOffer(syncId, callKey, callData) {
+    if (!callData || !callData.offer || callData.to !== getDeviceId()) return;
+    if (localDevicePaused || !isSyncEnabled()) return;
+    const peerId = callData.from;
+    if (!peerId || activePeers.has(`in_${peerId}`)) return;
+    if (typeof RTCPeerConnection !== 'function') return;
+
+    const callUrl = `${RTDB_BASE}/${syncId}/webrtc/${encodeURIComponent(callKey)}`;
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    activePeers.set(`in_${peerId}`, pc);
+
+    const cleanup = () => {
+      activePeers.delete(`in_${peerId}`);
+      try { pc.close(); } catch (_) {}
+    };
+    const timeout = setTimeout(cleanup, 45000);
+
+    try {
+      pc.onicecandidate = (e) => {
+        if (e.candidate) {
+          fetch(`${callUrl}/answerCandidates.json`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(e.candidate.toJSON()),
+          }).catch(() => {});
+        }
+      };
+
+      pc.ondatachannel = (ev) => {
+        const dc = ev.channel;
+        dc.binaryType = 'arraybuffer';
+        let currentMeta = null;
+        let chunks = [];
+
+        dc.onmessage = async (msgEv) => {
+          if (typeof msgEv.data === 'string') {
+            const msg = JSON.parse(msgEv.data);
+            if (msg.type === 'meta') {
+              currentMeta = msg;
+              chunks = [];
+            } else if (msg.type === 'eof' && currentMeta) {
+              const meta = currentMeta;
+              const blob = new Blob(chunks, { type: meta.mimeType || 'image/png' });
+              currentMeta = null;
+              chunks = [];
+              const imported = await saveReceivedBlobLocally(meta, blob);
+              ownedBlobs.set(meta.id, blob);
+              recordOwnedLocal(meta.id, meta.name);
+              await markTicketDeliveredToMe(syncId, meta.id);
+              dc.send(JSON.stringify({ type: 'ack', id: meta.id }));
+              if (imported) {
+                showSyncToast(`Synced ${meta.name} from ${meta.deviceLabel || 'linked device'}`);
+              }
+            }
+          } else if (msgEv.data instanceof ArrayBuffer) {
+            chunks.push(msgEv.data);
+          }
+        };
+
+        dc.onclose = () => {
+          clearTimeout(timeout);
+          cleanup();
+        };
+      };
+
+      await pc.setRemoteDescription(new RTCSessionDescription(callData.offer));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      await fetch(`${callUrl}/answer.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: answer.type, sdp: answer.sdp }),
+      });
+
+      const seenIce = new Set();
+      const pollIce = setInterval(async () => {
+        if (pc.signalingState === 'closed') {
+          clearInterval(pollIce);
+          return;
+        }
+        try {
+          const r = await fetch(`${callUrl}/offerCandidates.json`, { cache: 'no-store' });
+          const cands = await r.json();
+          if (cands && typeof cands === 'object') {
+            for (const [k, c] of Object.entries(cands)) {
+              if (!seenIce.has(k) && c) {
+                seenIce.add(k);
+                await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+              }
+            }
+          }
+        } catch (_) {}
+      }, 600);
+    } catch (_) {
+      clearTimeout(timeout);
+      cleanup();
+    }
+  }
+
+  async function saveReceivedBlobLocally(meta, blob) {
+    if (!meta || !meta.id || !meta.name) return false;
+    const seen = getSeenIds();
+    if (seen.has(meta.id)) return false;
+    markSeenId(meta.id);
+
+    applyingRemote = true;
+    try {
+      const thumbUrl = await makeThumbDataUrl(blob);
       let recents = JSON.parse(localStorage.getItem('pixkit_recent_files') || '[]');
-      recents = recents.filter((f) => f.name !== item.name);
+      recents = recents.filter((f) => f.name !== meta.name);
       recents.unshift({
-        name: item.name,
-        size: blob.size || item.size || 0,
-        type: item.type || blob.type || 'image/webp',
-        width: item.width || 0,
-        height: item.height || 0,
-        previewUrl: item.thumbDataUrl || null,
-        category: item.category || 'edit',
-        originTool: item.originTool || 'Synced',
-        operation: item.operation || `Synced from ${item.deviceLabel || 'another device'}`,
-        syncedFrom: item.deviceLabel || 'Linked Device',
-        timestamp: item.timestamp || Date.now(),
+        name: meta.name,
+        size: blob.size || meta.size || 0,
+        type: meta.mimeType || blob.type || 'image/png',
+        width: meta.width || 0,
+        height: meta.height || 0,
+        previewUrl: thumbUrl,
+        category: meta.category || 'edit',
+        originTool: meta.originTool || 'Synced',
+        operation: meta.operation || `Synced from ${meta.deviceLabel || 'another device'}`,
+        syncedFrom: meta.deviceLabel || 'Linked Device',
+        timestamp: meta.timestamp || Date.now(),
       });
       if (recents.length > 24) recents = recents.slice(0, 24);
       localStorage.setItem('pixkit_recent_files', JSON.stringify(recents));
 
       if (typeof PixKitStorage !== 'undefined' && typeof PixKitStorage.saveRecentFile === 'function') {
-        await PixKitStorage.saveRecentFile(item.name, {
-          filename: item.name,
-          fileType: item.type || blob.type || 'image/webp',
-          fileSize: blob.size || item.size || 0,
+        await PixKitStorage.saveRecentFile(meta.name, {
+          filename: meta.name,
+          fileType: meta.mimeType || blob.type || 'image/png',
+          fileSize: blob.size || meta.size || 0,
           activeBlob: blob,
-          width: item.width || 0,
-          height: item.height || 0,
-          category: item.category || 'edit',
-          originTool: item.originTool || 'Synced',
-          operation: item.operation || `Synced from ${item.deviceLabel || 'another device'}`,
-          savedAt: item.timestamp || Date.now(),
+          width: meta.width || 0,
+          height: meta.height || 0,
+          category: meta.category || 'edit',
+          originTool: meta.originTool || 'Synced',
+          operation: meta.operation || `Synced from ${meta.deviceLabel || 'another device'}`,
+          savedAt: meta.timestamp || Date.now(),
         });
+      }
+      if (typeof window.renderRecentFilesPage === 'function') {
+        window.renderRecentFilesPage();
       }
       return true;
     } catch (_) {
       return false;
-    }
-  }
-
-  async function applyRemoteMap(mapObj) {
-    if (!mapObj || typeof mapObj !== 'object' || applyingRemote) return;
-    if (localDevicePaused) return;
-    applyingRemote = true;
-    let importedCount = 0;
-    let lastDevice = '';
-    try {
-      const items = Object.values(mapObj)
-        .filter((x) => x && typeof x === 'object' && x.id)
-        .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
-      for (const item of items) {
-        const ok = await importRemoteItem(item);
-        if (ok) {
-          importedCount++;
-          lastDevice = item.deviceLabel || 'Linked Device';
-        }
-      }
-      if (importedCount > 0) {
-        if (typeof window.renderRecentFilesPage === 'function') {
-          window.renderRecentFilesPage();
-        }
-        showSyncToast(`Synced ${importedCount} recent file${importedCount > 1 ? 's' : ''} from ${lastDevice}`);
-      }
     } finally {
       applyingRemote = false;
     }
   }
 
-  async function pullNow() {
-    if (!isSyncEnabled()) return;
-    const syncId = await deriveSyncId(getSyncCode());
-    if (!syncId) return;
-    await pullDevices(syncId);
-    if (localDevicePaused || !isSyncEnabled()) return;
-    try {
-      const res = await fetch(`${RTDB_BASE}/${syncId}/recent.json`, { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data && typeof data === 'object') {
-        await applyRemoteMap(data);
+  async function seedNeededPeers(syncId) {
+    if (!syncId || !isSyncEnabled() || localDevicePaused) return;
+    const myId = getDeviceId();
+    for (const [peerId, peer] of Object.entries(cachedDevices)) {
+      if (peerId !== myId && !peer.removed && !peer.paused && peer.online) {
+        seedTicketsToPeer(syncId, peerId);
       }
-    } catch (_) {}
-  }
-
-  async function pruneRemote(syncId) {
-    try {
-      const res = await fetch(`${RTDB_BASE}/${syncId}/recent.json?shallow=true`, { cache: 'no-store' });
-      if (!res.ok) return;
-      const keys = Object.keys((await res.json()) || {}).sort();
-      if (keys.length > MAX_REMOTE_ITEMS) {
-        const toDelete = keys.slice(0, keys.length - MAX_REMOTE_ITEMS);
-        await Promise.allSettled(
-          toDelete.map((k) =>
-            fetch(`${RTDB_BASE}/${syncId}/recent/${encodeURIComponent(k)}.json`, { method: 'DELETE' })
-          )
-        );
-      }
-    } catch (_) {}
+    }
   }
 
   async function pushRecentItem(opts) {
@@ -472,59 +763,82 @@
     const blob = opts.blob;
     if (!blob || !blob.type?.startsWith('image/')) return;
 
-    const code = getSyncCode();
-    const syncId = await deriveSyncId(code);
+    const syncId = await deriveSyncId(getSyncCode());
     if (!syncId) return;
 
+    await pullDevices(syncId);
+    const myId = getDeviceId();
+    const neededBy = {};
+    for (const [devId, dev] of Object.entries(cachedDevices)) {
+      if (devId !== myId && !dev.removed) {
+        neededBy[devId] = true;
+      }
+    }
+    if (Object.keys(neededBy).length === 0) return;
+
+    const ts = opts.timestamp || Date.now();
+    const imageId = `img_${ts}_${Math.random().toString(36).slice(2, 7)}`;
+    markSeenId(imageId);
+    ownedBlobs.set(imageId, blob);
+    recordOwnedLocal(imageId, opts.name);
+
+    const ticket = {
+      id: imageId,
+      name: opts.name,
+      category: opts.category || 'edit',
+      originTool: opts.originTool || 'Edit',
+      operation: opts.operation || '',
+      width: opts.width || 0,
+      height: opts.height || 0,
+      size: blob.size || 0,
+      mimeType: blob.type || 'image/png',
+      timestamp: ts,
+      owners: { [myId]: true },
+      neededBy,
+    };
+
     try {
-      const compressed = await blobToCompressedDataUrls(blob);
-      const ts = opts.timestamp || Date.now();
-      const itemId = `sync_${ts}_${Math.random().toString(36).slice(2, 7)}`;
-      const key = `${ts}_${itemId}`;
-      markSeenId(itemId);
-
-      const payload = {
-        id: itemId,
-        name: opts.name,
-        category: opts.category || 'edit',
-        originTool: opts.originTool || 'Edit',
-        operation: opts.operation || '',
-        width: opts.width || compressed.width,
-        height: opts.height || compressed.height,
-        size: blob.size || 0,
-        type: compressed.mimeType,
-        timestamp: ts,
-        sourceDeviceId: getDeviceId(),
-        deviceLabel: getDeviceLabel(),
-        platform: isDesktopRuntime() ? 'desktop' : 'web',
-        thumbDataUrl: compressed.thumbDataUrl,
-        fileDataUrl: compressed.fileDataUrl,
-      };
-
-      const res = await fetch(`${RTDB_BASE}/${syncId}/recent/${encodeURIComponent(key)}.json`, {
+      await fetch(`${RTDB_BASE}/${syncId}/tickets/${encodeURIComponent(imageId)}.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(ticket),
       });
-      if (res.ok) {
-        pruneRemote(syncId);
+      cachedTickets[imageId] = ticket;
+      seedNeededPeers(syncId);
+    } catch (_) {}
+  }
+
+  async function checkWebrtcOffers(syncId) {
+    if (!syncId || !isSyncEnabled() || localDevicePaused) return;
+    try {
+      const r = await fetch(`${RTDB_BASE}/${syncId}/webrtc.json`, { cache: 'no-store' });
+      const data = await r.json();
+      if (!data || typeof data !== 'object') return;
+      const myId = getDeviceId();
+      for (const [callKey, callData] of Object.entries(data)) {
+        if (callData && callData.to === myId && callData.offer && !callData.answer) {
+          acceptIncomingOffer(syncId, callKey, callData);
+        }
       }
     } catch (_) {}
   }
 
+  async function pullNow() {
+    if (!isSyncEnabled()) return;
+    const syncId = await deriveSyncId(getSyncCode());
+    if (!syncId) return;
+    await pullDevices(syncId);
+    await pullTickets(syncId);
+    await checkWebrtcOffers(syncId);
+    await seedNeededPeers(syncId);
+  }
+
   function stopRealtime() {
-    if (sseSource) {
-      try { sseSource.close(); } catch (_) {}
-      sseSource = null;
-    }
-    if (devicesSse) {
-      try { devicesSse.close(); } catch (_) {}
-      devicesSse = null;
-    }
-    if (pollTimer) {
-      clearInterval(pollTimer);
-      pollTimer = null;
-    }
+    if (devicesSse) { try { devicesSse.close(); } catch (_) {} devicesSse = null; }
+    if (ticketsSse) { try { ticketsSse.close(); } catch (_) {} ticketsSse = null; }
+    if (webrtcSse) { try { webrtcSse.close(); } catch (_) {} webrtcSse = null; }
+    if (signalsSse) { try { signalsSse.close(); } catch (_) {} signalsSse = null; }
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   }
 
   async function startRealtime() {
@@ -537,32 +851,40 @@
 
     await pullDevices(syncId);
     if (!isSyncEnabled()) return;
-    await registerCurrentDevice(syncId);
-    await pullNow();
+    await registerCurrentDevice(syncId, true);
+    await pullTickets(syncId);
+    await sendSyncRequestSignal(syncId);
+    await checkWebrtcOffers(syncId);
+    await seedNeededPeers(syncId);
 
     if (typeof EventSource === 'function') {
       try {
-        sseSource = new EventSource(`${RTDB_BASE}/${syncId}/recent.json`);
-        const handleEvent = (ev) => {
-          try {
-            const parsed = JSON.parse(ev.data || '{}');
-            if (!parsed || parsed.data == null) return;
-            if (parsed.path === '/' && typeof parsed.data === 'object') {
-              applyRemoteMap(parsed.data);
-            } else if (parsed.data && typeof parsed.data === 'object' && parsed.data.id) {
-              applyRemoteMap({ item: parsed.data });
-            }
-          } catch (_) {}
-        };
-        sseSource.addEventListener('put', handleEvent);
-        sseSource.addEventListener('patch', handleEvent);
-
         devicesSse = new EventSource(`${RTDB_BASE}/${syncId}/devices.json`);
-        const handleDevEvent = () => {
-          pullDevices(syncId);
+        const onDev = () => pullDevices(syncId);
+        devicesSse.addEventListener('put', onDev);
+        devicesSse.addEventListener('patch', onDev);
+
+        ticketsSse = new EventSource(`${RTDB_BASE}/${syncId}/tickets.json`);
+        const onTicket = async () => {
+          await pullTickets(syncId);
+          await seedNeededPeers(syncId);
         };
-        devicesSse.addEventListener('put', handleDevEvent);
-        devicesSse.addEventListener('patch', handleDevEvent);
+        ticketsSse.addEventListener('put', onTicket);
+        ticketsSse.addEventListener('patch', onTicket);
+
+        webrtcSse = new EventSource(`${RTDB_BASE}/${syncId}/webrtc.json`);
+        const onRtc = () => checkWebrtcOffers(syncId);
+        webrtcSse.addEventListener('put', onRtc);
+        webrtcSse.addEventListener('patch', onRtc);
+
+        signalsSse = new EventSource(`${RTDB_BASE}/${syncId}/signals.json`);
+        const onSig = async () => {
+          await pullDevices(syncId);
+          await pullTickets(syncId);
+          await seedNeededPeers(syncId);
+        };
+        signalsSse.addEventListener('put', onSig);
+        signalsSse.addEventListener('patch', onSig);
       } catch (_) {}
     }
 
@@ -570,8 +892,27 @@
       if (document.visibilityState === 'visible') {
         pullNow();
       }
-    }, 10000);
+    }, 8000);
   }
+
+  window.addEventListener('pagehide', () => {
+    if (!isSyncEnabled()) return;
+    deriveSyncId(getSyncCode()).then((syncId) => {
+      if (syncId) registerCurrentDevice(syncId, false);
+    });
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!isSyncEnabled()) return;
+    deriveSyncId(getSyncCode()).then((syncId) => {
+      if (!syncId) return;
+      if (document.visibilityState === 'visible') {
+        registerCurrentDevice(syncId, true);
+        sendSyncRequestSignal(syncId);
+        pullNow();
+      }
+    });
+  });
 
   function setSyncEnabled(enabled) {
     try {
@@ -582,6 +923,9 @@
       getSyncCode();
       startRealtime();
     } else {
+      deriveSyncId(getSyncCode()).then((syncId) => {
+        if (syncId) registerCurrentDevice(syncId, false);
+      });
       stopRealtime();
     }
     updateSettingsCardUI();
@@ -642,8 +986,9 @@
       .map((d) => {
         const isMe = d.deviceId === myDevId;
         const paused = Boolean(d.paused);
-        const dotColor = paused ? '#F59E0B' : '#10B981';
-        const statusText = paused ? 'Paused (staying connected)' : 'Syncing';
+        const online = d.online !== false;
+        const dotColor = paused ? '#F59E0B' : online ? '#10B981' : '#9CA3AF';
+        const statusText = paused ? 'Paused (staying connected)' : online ? 'Online' : 'Offline';
         const platBadge =
           d.platform === 'android' ? 'Android' : d.platform === 'desktop' ? 'Desktop' : 'Web';
 
@@ -693,6 +1038,7 @@
       const next = generateSyncCode();
       localStorage.setItem(SYNC_CODE_KEY, next);
       cachedDevices = {};
+      cachedTickets = {};
       if (isSyncEnabled()) startRealtime();
       renderSyncDevicesPage();
       if (statusMsg) statusMsg.textContent = `Generated new Sync Code: ${next}`;
@@ -708,6 +1054,7 @@
       localStorage.setItem(SYNC_CODE_KEY, code);
       if (input) input.value = '';
       cachedDevices = {};
+      cachedTickets = {};
       setSyncEnabled(true);
       if (statusMsg) statusMsg.textContent = `Linked to ${code}. Syncing devices in real time.`;
     });
