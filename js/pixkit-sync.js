@@ -3,43 +3,26 @@
 
   const RTDB_BASE =
     'https://pixkit-a7862-default-rtdb.asia-southeast1.firebasedatabase.app/device_sync';
+  // Update this URL after deploying pixkit-sync-worker on Cloudflare Workers
+  const DEFAULT_R2_RELAY_URL = 'https://pixkit-sync-relay.pixkit.workers.dev';
   const SYNC_ENABLED_KEY = 'pixkit_sync_enabled_v1';
   const SYNC_CODE_KEY = 'pixkit_sync_code_v1';
   const SYNC_DEVICE_ID_KEY = 'pixkit_sync_device_id_v1';
   const SYNC_SEEN_KEY = 'pixkit_sync_seen_v1';
-  const SYNC_LOCAL_OWNED_KEY = 'pixkit_sync_owned_v1';
-  const CHUNK_SIZE = 64 * 1024;
-  const BUFFER_HIGH_WATER = 2 * 1024 * 1024;
-  const ICE_SERVERS = [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    {
-      urls: 'turn:openrelay.metered.ca:80',
-      username: 'openrelayproject',
-      credential: 'openrelayproject',
-    },
-    {
-      urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-      username: 'openrelayproject',
-      credential: 'openrelayproject',
-    },
-  ];
 
   let devicesSse = null;
   let ticketsSse = null;
-  let webrtcSse = null;
-  let signalsSse = null;
   let pollTimer = null;
   let applyingRemote = false;
   let localDevicePaused = false;
   let cachedDevices = {};
   let cachedTickets = {};
   let pageWired = false;
+  const downloadingIds = new Set();
 
-  const activePeers = new Map();
-  const warmChannels = new Map(); // peerId -> { pc, dc }
-  const pendingSdpCallbacks = new Map(); // callKey -> fn
-  const ownedBlobs = new Map(); // imageId -> Blob
+  function getRelayBase() {
+    return String(window.PIXKIT_SYNC_RELAY_URL || DEFAULT_R2_RELAY_URL).replace(/\/+$/, '');
+  }
 
   function isDesktopRuntime() {
     return Boolean(
@@ -121,20 +104,61 @@
   async function deriveSyncId(code) {
     const clean = normalizeSyncCode(code);
     if (!clean) return '';
-    if (window.crypto?.subtle) {
-      const buf = new TextEncoder().encode(`pixkit-sync:${clean}`);
-      const hash = await window.crypto.subtle.digest('SHA-256', buf);
-      return Array.from(new Uint8Array(hash))
-        .slice(0, 16)
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('');
-    }
-    let h = 2166136261;
-    for (let i = 0; i < clean.length; i++) {
-      h ^= clean.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return 'sync_' + (h >>> 0).toString(16);
+    const buf = new TextEncoder().encode(`pixkit-sync:${clean}`);
+    const hash = await window.crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(hash))
+      .slice(0, 16)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  async function deriveAesKey(code) {
+    const clean = normalizeSyncCode(code);
+    const keyMaterial = await window.crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(`pixkit-e2ee:${clean}`)
+    );
+    return window.crypto.subtle.importKey('raw', keyMaterial, { name: 'AES-GCM' }, false, [
+      'encrypt',
+      'decrypt',
+    ]);
+  }
+
+  async function encryptPayload(code, metaObj, blob) {
+    const key = await deriveAesKey(code);
+    const iv = window.crypto.getRandomValues(new Uint8Array(12));
+    const metaBytes = new TextEncoder().encode(JSON.stringify(metaObj));
+    const imgBytes = new Uint8Array(await blob.arrayBuffer());
+
+    const plain = new Uint8Array(4 + metaBytes.length + imgBytes.length);
+    new DataView(plain.buffer).setUint32(0, metaBytes.length, false);
+    plain.set(metaBytes, 4);
+    plain.set(imgBytes, 4 + metaBytes.length);
+
+    const cipher = new Uint8Array(
+      await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain)
+    );
+    const out = new Uint8Array(12 + cipher.length);
+    out.set(iv, 0);
+    out.set(cipher, 12);
+    return out;
+  }
+
+  async function decryptPayload(code, encryptedBuf) {
+    const bytes = new Uint8Array(encryptedBuf);
+    if (bytes.length < 28) throw new Error('Invalid encrypted payload');
+    const iv = bytes.slice(0, 12);
+    const cipher = bytes.slice(12);
+    const key = await deriveAesKey(code);
+    const plain = new Uint8Array(
+      await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher)
+    );
+    const metaLen = new DataView(plain.buffer).getUint32(0, false);
+    const metaJson = new TextDecoder().decode(plain.slice(4, 4 + metaLen));
+    const meta = JSON.parse(metaJson);
+    const imgBytes = plain.slice(4 + metaLen);
+    const blob = new Blob([imgBytes], { type: meta.mimeType || 'image/png' });
+    return { meta, blob };
   }
 
   function getSeenIds() {
@@ -153,28 +177,6 @@
       if (!list.includes(id)) list.unshift(id);
       if (list.length > 80) list.length = 80;
       localStorage.setItem(SYNC_SEEN_KEY, JSON.stringify(list));
-    } catch (_) {}
-  }
-
-  function readOwnedMap() {
-    try {
-      const raw = JSON.parse(localStorage.getItem(SYNC_LOCAL_OWNED_KEY) || '{}');
-      return raw && typeof raw === 'object' ? raw : {};
-    } catch (_) {
-      return {};
-    }
-  }
-
-  function recordOwnedLocal(imageId, name) {
-    if (!imageId || !name) return;
-    try {
-      const map = readOwnedMap();
-      map[imageId] = name;
-      const keys = Object.keys(map);
-      if (keys.length > 25) {
-        keys.slice(0, keys.length - 25).forEach((k) => delete map[k]);
-      }
-      localStorage.setItem(SYNC_LOCAL_OWNED_KEY, JSON.stringify(map));
     } catch (_) {}
   }
 
@@ -248,22 +250,6 @@
     });
   }
 
-  async function resolveOwnedBlob(imageId, fallbackName) {
-    if (ownedBlobs.has(imageId)) return ownedBlobs.get(imageId);
-    const name = readOwnedMap()[imageId] || fallbackName;
-    if (name && typeof PixKitStorage !== 'undefined' && typeof PixKitStorage.getRecentFile === 'function') {
-      try {
-        const rec = await PixKitStorage.getRecentFile(name);
-        if (rec && rec.activeBlob) {
-          ownedBlobs.set(imageId, rec.activeBlob);
-          return rec.activeBlob;
-        }
-      } catch (_) {}
-    }
-    return null;
-  }
-
-  // Device Presence
   async function registerCurrentDevice(syncId, online = true) {
     if (!syncId || !isSyncEnabled()) return;
     const devId = getDeviceId();
@@ -305,18 +291,6 @@
     } catch (_) {}
   }
 
-  async function sendSyncRequestSignal(syncId) {
-    if (!syncId || !isSyncEnabled() || localDevicePaused) return;
-    const devId = getDeviceId();
-    try {
-      await fetch(`${RTDB_BASE}/${syncId}/signals/${encodeURIComponent(devId)}.json`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'sync_request', from: devId, ts: Date.now() }),
-      });
-    } catch (_) {}
-  }
-
   function handleSelfRemoved() {
     localDevicePaused = false;
     cachedDevices = {};
@@ -324,7 +298,6 @@
     try {
       localStorage.setItem(SYNC_ENABLED_KEY, '0');
       localStorage.setItem(SYNC_CODE_KEY, generateSyncCode());
-      localStorage.removeItem(SYNC_LOCAL_OWNED_KEY);
     } catch (_) {}
     stopRealtime();
     updateSettingsCardUI();
@@ -342,15 +315,11 @@
           handleSelfRemoved();
           return;
         }
-        if (!v.removed) {
-          clean[k] = v;
-        }
+        if (!v.removed) clean[k] = v;
       }
     }
     cachedDevices = clean;
-    if (clean[devId]) {
-      localDevicePaused = Boolean(clean[devId].paused);
-    }
+    if (clean[devId]) localDevicePaused = Boolean(clean[devId].paused);
     updateSettingsCardUI();
     renderSyncDevicesList();
   }
@@ -364,18 +333,8 @@
     } catch (_) {}
   }
 
-  async function pullTickets(syncId) {
-    if (!syncId) return;
-    try {
-      const res = await fetch(`${RTDB_BASE}/${syncId}/tickets.json`, { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = await res.json();
-      cachedTickets = data && typeof data === 'object' ? data : {};
-      await expireCompletedTickets(syncId);
-    } catch (_) {}
-  }
-
   async function expireCompletedTickets(syncId) {
+    const relayBase = getRelayBase();
     for (const [tid, t] of Object.entries(cachedTickets)) {
       if (!t || typeof t !== 'object') continue;
       const neededMap = t.neededBy && typeof t.neededBy === 'object' ? t.neededBy : {};
@@ -387,371 +346,79 @@
         fetch(`${RTDB_BASE}/${syncId}/tickets/${encodeURIComponent(tid)}.json`, {
           method: 'DELETE',
         }).catch(() => {});
+        fetch(`${relayBase}/relay/${encodeURIComponent(syncId)}/${encodeURIComponent(tid)}`, {
+          method: 'DELETE',
+        }).catch(() => {});
       }
     }
   }
 
-  async function markTicketDeliveredToMe(syncId, imageId) {
+  async function markDeliveredAndMaybeDeleteR2(syncId, imageId) {
     const myId = getDeviceId();
-    try {
-      await fetch(
-        `${RTDB_BASE}/${syncId}/tickets/${encodeURIComponent(imageId)}/owners/${encodeURIComponent(myId)}.json`,
-        { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: 'true' }
-      );
-      await fetch(
-        `${RTDB_BASE}/${syncId}/tickets/${encodeURIComponent(imageId)}/neededBy/${encodeURIComponent(myId)}.json`,
-        { method: 'DELETE' }
-      );
-      if (cachedTickets[imageId]) {
-        if (!cachedTickets[imageId].owners) cachedTickets[imageId].owners = {};
-        cachedTickets[imageId].owners[myId] = true;
-        if (cachedTickets[imageId].neededBy) delete cachedTickets[imageId].neededBy[myId];
-      }
-      await expireCompletedTickets(syncId);
-    } catch (_) {}
-  }
-
-  async function setDevicePaused(targetDeviceId, paused) {
-    const syncId = await deriveSyncId(getSyncCode());
-    if (!syncId || !targetDeviceId) return;
-    try {
-      await fetch(`${RTDB_BASE}/${syncId}/devices/${encodeURIComponent(targetDeviceId)}.json`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paused: Boolean(paused), lastSeen: Date.now() }),
-      });
-      if (targetDeviceId === getDeviceId()) {
-        localDevicePaused = Boolean(paused);
-        if (!paused) {
-          await sendSyncRequestSignal(syncId);
-          seedNeededPeers(syncId);
-        }
-      }
-      if (cachedDevices[targetDeviceId]) {
-        cachedDevices[targetDeviceId].paused = Boolean(paused);
-      }
-      updateSettingsCardUI();
-      renderSyncDevicesList();
-    } catch (_) {}
-  }
-
-  async function removeDevice(targetDeviceId) {
-    const syncId = await deriveSyncId(getSyncCode());
-    if (!syncId || !targetDeviceId) return;
-    try {
-      await fetch(`${RTDB_BASE}/${syncId}/devices/${encodeURIComponent(targetDeviceId)}.json`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ removed: true, paused: true, online: false, lastSeen: Date.now() }),
-      });
-      delete cachedDevices[targetDeviceId];
-      if (targetDeviceId === getDeviceId()) {
-        handleSelfRemoved();
-      } else {
-        await expireCompletedTickets(syncId);
-        renderSyncDevicesList();
-        showSyncToast('Device removed from sync');
-      }
-    } catch (_) {}
-  }
-
-  // =========================================================================
-  // MESH WEBRTC P2P TRANSFER ENGINE (Any Online Owner -> Needed Peers)
-  // =========================================================================
-
-  function getCallKey(senderId, receiverId) {
-    return `${senderId}__to__${receiverId}`;
-  }
-
-  async function streamEntriesOnChannel(dc, entries) {
-    for (const entry of entries) {
-      const t = entry.ticket;
-      const buf = await entry.blob.arrayBuffer();
-      dc.send(
-        JSON.stringify({
-          type: 'meta',
-          id: entry.id,
-          name: t.name,
-          category: t.category,
-          originTool: t.originTool,
-          operation: t.operation,
-          width: t.width,
-          height: t.height,
-          size: buf.byteLength,
-          mimeType: entry.blob.type || t.mimeType || 'image/png',
-          timestamp: t.timestamp,
-          deviceLabel: getDeviceLabel(),
-        })
-      );
-      for (let offset = 0; offset < buf.byteLength; offset += CHUNK_SIZE) {
-        while (dc.bufferedAmount > BUFFER_HIGH_WATER) {
-          await new Promise((r) => setTimeout(r, 5));
-        }
-        dc.send(buf.slice(offset, offset + CHUNK_SIZE));
-      }
-      dc.send(JSON.stringify({ type: 'eof', id: entry.id }));
+    await fetch(
+      `${RTDB_BASE}/${syncId}/tickets/${encodeURIComponent(imageId)}/neededBy/${encodeURIComponent(myId)}.json`,
+      { method: 'DELETE' }
+    ).catch(() => {});
+    if (cachedTickets[imageId]?.neededBy) {
+      delete cachedTickets[imageId].neededBy[myId];
     }
+    await expireCompletedTickets(syncId);
   }
 
-  async function seedTicketsToPeer(syncId, peerId) {
-    if (!syncId || !peerId || localDevicePaused || !isSyncEnabled()) return;
-
-    const peer = cachedDevices[peerId];
-    if (!peer || peer.removed || peer.paused || !peer.online) return;
+  async function processIncomingTickets(syncId) {
+    if (!syncId || !isSyncEnabled() || localDevicePaused) return;
+    try {
+      const res = await fetch(`${RTDB_BASE}/${syncId}/tickets.json`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      cachedTickets = data && typeof data === 'object' ? data : {};
+    } catch (_) {
+      return;
+    }
 
     const myId = getDeviceId();
-    const ticketsToSend = [];
+    const code = getSyncCode();
+    const relayBase = getRelayBase();
+
     for (const [tid, t] of Object.entries(cachedTickets)) {
       if (!t || typeof t !== 'object') continue;
-      const owners = t.owners || {};
-      const neededBy = t.neededBy || {};
-      if (owners[myId] && neededBy[peerId]) {
-        // Origin-first seeder: creator seeds first if online; otherwise lowest-ID online owner
-        const creatorOnline =
-          t.creatorId &&
-          owners[t.creatorId] &&
-          cachedDevices[t.creatorId] &&
-          !cachedDevices[t.creatorId].paused &&
-          cachedDevices[t.creatorId].online;
-        const canSeed = creatorOnline
-          ? t.creatorId === myId
-          : (() => {
-              const onlineOwners = Object.keys(owners)
-                .filter((oid) => owners[oid] && cachedDevices[oid] && !cachedDevices[oid].paused && cachedDevices[oid].online)
-                .sort();
-              return !onlineOwners.length || onlineOwners[0] === myId;
-            })();
-        if (canSeed) {
-          const blob = await resolveOwnedBlob(tid, t.name);
-          if (blob) ticketsToSend.push({ ticket: t, id: tid, blob });
-        }
-      }
-    }
-    if (!ticketsToSend.length) return;
+      if (!t.neededBy || !t.neededBy[myId]) continue;
+      if (downloadingIds.has(tid)) continue;
 
-    // Fast path: reuse already-open warm DataChannel (< 100ms)
-    const warm = warmChannels.get(peerId);
-    if (warm && warm.dc && warm.dc.readyState === 'open') {
+      if (getSeenIds().has(tid)) {
+        await markDeliveredAndMaybeDeleteR2(syncId, tid);
+        continue;
+      }
+
+      downloadingIds.add(tid);
       try {
-        await streamEntriesOnChannel(warm.dc, ticketsToSend);
-        return;
+        const r = await fetch(`${relayBase}/relay/${encodeURIComponent(syncId)}/${encodeURIComponent(tid)}`, {
+          cache: 'no-store',
+        });
+        if (r.status === 404) {
+          await markDeliveredAndMaybeDeleteR2(syncId, tid);
+          continue;
+        }
+        if (!r.ok) continue;
+        const encBuf = await r.arrayBuffer();
+        const { meta, blob } = await decryptPayload(code, encBuf);
+        const imported = await saveReceivedBlobLocally(meta, blob);
+        await markDeliveredAndMaybeDeleteR2(syncId, tid);
+        if (imported) {
+          showSyncToast(`Synced ${meta.name} from ${meta.deviceLabel || 'linked device'}`);
+        }
       } catch (_) {
-        warmChannels.delete(peerId);
+      } finally {
+        downloadingIds.delete(tid);
       }
     }
 
-    if (activePeers.has(peerId)) return;
-    if (typeof RTCPeerConnection !== 'function') return;
-
-    const callKey = getCallKey(myId, peerId);
-    const callUrl = `${RTDB_BASE}/${syncId}/webrtc/${encodeURIComponent(callKey)}`;
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-    activePeers.set(peerId, pc);
-
-    const cleanup = async () => {
-      activePeers.delete(peerId);
-      warmChannels.delete(peerId);
-      pendingSdpCallbacks.delete(callKey);
-      try { pc.close(); } catch (_) {}
-      try { await fetch(`${callUrl}.json`, { method: 'DELETE' }); } catch (_) {}
-    };
-    const connectTimeout = setTimeout(() => {
-      if (!warmChannels.has(peerId)) cleanup();
-    }, 30000);
-
-    try {
-      await fetch(`${callUrl}.json`, { method: 'DELETE' }).catch(() => {});
-      const dc = pc.createDataChannel('pixkit-sync', { ordered: true });
-      dc.binaryType = 'arraybuffer';
-
-      pc.onicecandidate = (e) => {
-        if (e.candidate) {
-          fetch(`${callUrl}/offerCandidates.json`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(e.candidate.toJSON()),
-          }).catch(() => {});
-        }
-      };
-
-      pc.oniceconnectionstatechange = () => {
-        if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed' || pc.iceConnectionState === 'disconnected') {
-          cleanup();
-        }
-      };
-
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      await fetch(`${callUrl}.json`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from: myId,
-          to: peerId,
-          offer: { type: offer.type, sdp: offer.sdp },
-          ts: Date.now(),
-        }),
-      });
-
-      let answered = false;
-      const seenRemoteIce = new Set();
-      const checkAnswerAndIce = async () => {
-        if (pc.signalingState === 'closed') return;
-        try {
-          const r = await fetch(`${callUrl}.json`, { cache: 'no-store' });
-          const data = await r.json();
-          if (!data) return;
-          if (!answered && data.answer && data.answer.sdp) {
-            answered = true;
-            await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
-          }
-          if (data.answerCandidates && pc.remoteDescription) {
-            for (const [k, c] of Object.entries(data.answerCandidates)) {
-              if (!seenRemoteIce.has(k) && c) {
-                seenRemoteIce.add(k);
-                await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
-              }
-            }
-          }
-        } catch (_) {}
-      };
-      pendingSdpCallbacks.set(callKey, checkAnswerAndIce);
-      const pollAnswer = setInterval(checkAnswerAndIce, 250);
-
-      dc.onopen = async () => {
-        clearInterval(pollAnswer);
-        clearTimeout(connectTimeout);
-        pendingSdpCallbacks.delete(callKey);
-        activePeers.delete(peerId);
-        warmChannels.set(peerId, { pc, dc });
-        try {
-          await streamEntriesOnChannel(dc, ticketsToSend);
-        } catch (_) {
-          cleanup();
-        }
-      };
-
-      dc.onclose = () => {
-        clearInterval(pollAnswer);
-        cleanup();
-      };
-    } catch (_) {
-      clearTimeout(connectTimeout);
-      cleanup();
-    }
-  }
-
-  async function acceptIncomingOffer(syncId, callKey, callData) {
-    if (!callData || !callData.offer || callData.to !== getDeviceId()) return;
-    if (localDevicePaused || !isSyncEnabled()) return;
-    const peerId = callData.from;
-    if (!peerId || activePeers.has(`in_${peerId}`)) return;
-    if (typeof RTCPeerConnection !== 'function') return;
-
-    const callUrl = `${RTDB_BASE}/${syncId}/webrtc/${encodeURIComponent(callKey)}`;
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-    activePeers.set(`in_${peerId}`, pc);
-
-    const cleanup = () => {
-      activePeers.delete(`in_${peerId}`);
-      try { pc.close(); } catch (_) {}
-    };
-    const timeout = setTimeout(cleanup, 45000);
-
-    try {
-      pc.onicecandidate = (e) => {
-        if (e.candidate) {
-          fetch(`${callUrl}/answerCandidates.json`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(e.candidate.toJSON()),
-          }).catch(() => {});
-        }
-      };
-
-      pc.ondatachannel = (ev) => {
-        const dc = ev.channel;
-        dc.binaryType = 'arraybuffer';
-        let currentMeta = null;
-        let chunks = [];
-
-        dc.onmessage = async (msgEv) => {
-          if (typeof msgEv.data === 'string') {
-            const msg = JSON.parse(msgEv.data);
-            if (msg.type === 'meta') {
-              currentMeta = msg;
-              chunks = [];
-            } else if (msg.type === 'eof' && currentMeta) {
-              const meta = currentMeta;
-              const blob = new Blob(chunks, { type: meta.mimeType || 'image/png' });
-              currentMeta = null;
-              chunks = [];
-              const imported = await saveReceivedBlobLocally(meta, blob);
-              ownedBlobs.set(meta.id, blob);
-              recordOwnedLocal(meta.id, meta.name);
-              await markTicketDeliveredToMe(syncId, meta.id);
-              dc.send(JSON.stringify({ type: 'ack', id: meta.id }));
-              if (imported) {
-                showSyncToast(`Synced ${meta.name} from ${meta.deviceLabel || 'linked device'}`);
-              }
-            }
-          } else if (msgEv.data instanceof ArrayBuffer) {
-            chunks.push(msgEv.data);
-          }
-        };
-
-        dc.onclose = () => {
-          clearTimeout(timeout);
-          cleanup();
-        };
-      };
-
-      await pc.setRemoteDescription(new RTCSessionDescription(callData.offer));
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      await fetch(`${callUrl}/answer.json`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: answer.type, sdp: answer.sdp }),
-      });
-
-      const seenIce = new Set();
-      const checkOfferIce = async () => {
-        if (pc.signalingState === 'closed') return;
-        try {
-          const r = await fetch(`${callUrl}/offerCandidates.json`, { cache: 'no-store' });
-          const cands = await r.json();
-          if (cands && typeof cands === 'object') {
-            for (const [k, c] of Object.entries(cands)) {
-              if (!seenIce.has(k) && c) {
-                seenIce.add(k);
-                await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
-              }
-            }
-          }
-        } catch (_) {}
-      };
-      pendingSdpCallbacks.set(callKey, checkOfferIce);
-      checkOfferIce();
-      const pollIce = setInterval(() => {
-        if (pc.signalingState === 'closed' || pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
-          clearInterval(pollIce);
-          pendingSdpCallbacks.delete(callKey);
-          return;
-        }
-        checkOfferIce();
-      }, 200);
-    } catch (_) {
-      clearTimeout(timeout);
-      pendingSdpCallbacks.delete(callKey);
-      cleanup();
-    }
+    await expireCompletedTickets(syncId);
   }
 
   async function saveReceivedBlobLocally(meta, blob) {
     if (!meta || !meta.id || !meta.name) return false;
-    const seen = getSeenIds();
-    if (seen.has(meta.id)) return false;
+    if (getSeenIds().has(meta.id)) return false;
     markSeenId(meta.id);
 
     applyingRemote = true;
@@ -800,42 +467,29 @@
     }
   }
 
-  async function seedNeededPeers(syncId) {
-    if (!syncId || !isSyncEnabled() || localDevicePaused) return;
-    const myId = getDeviceId();
-    for (const [peerId, peer] of Object.entries(cachedDevices)) {
-      if (peerId !== myId && !peer.removed && !peer.paused && peer.online) {
-        seedTicketsToPeer(syncId, peerId);
-      }
-    }
-  }
-
   async function pushRecentItem(opts) {
     if (!isSyncEnabled() || localDevicePaused || applyingRemote) return;
     if (!opts || !opts.name || opts.category === 'pdf') return;
     const blob = opts.blob;
     if (!blob || !blob.type?.startsWith('image/')) return;
 
-    const syncId = await deriveSyncId(getSyncCode());
+    const code = getSyncCode();
+    const syncId = await deriveSyncId(code);
     if (!syncId) return;
 
     await pullDevices(syncId);
     const myId = getDeviceId();
     const neededBy = {};
     for (const [devId, dev] of Object.entries(cachedDevices)) {
-      if (devId !== myId && !dev.removed) {
-        neededBy[devId] = true;
-      }
+      if (devId !== myId && !dev.removed) neededBy[devId] = true;
     }
     if (Object.keys(neededBy).length === 0) return;
 
     const ts = opts.timestamp || Date.now();
     const imageId = `img_${ts}_${Math.random().toString(36).slice(2, 7)}`;
     markSeenId(imageId);
-    ownedBlobs.set(imageId, blob);
-    recordOwnedLocal(imageId, opts.name);
 
-    const ticket = {
+    const meta = {
       id: imageId,
       name: opts.name,
       category: opts.category || 'edit',
@@ -846,33 +500,64 @@
       size: blob.size || 0,
       mimeType: blob.type || 'image/png',
       timestamp: ts,
-      creatorId: myId,
-      owners: { [myId]: true },
-      neededBy,
+      deviceLabel: getDeviceLabel(),
     };
 
     try {
+      const encrypted = await encryptPayload(code, meta, blob);
+      const relayBase = getRelayBase();
+      const up = await fetch(`${relayBase}/relay/${encodeURIComponent(syncId)}/${encodeURIComponent(imageId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: encrypted,
+      });
+      if (!up.ok) return;
+
+      const ticket = { id: imageId, ts, neededBy };
       await fetch(`${RTDB_BASE}/${syncId}/tickets/${encodeURIComponent(imageId)}.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(ticket),
       });
       cachedTickets[imageId] = ticket;
-      seedNeededPeers(syncId);
     } catch (_) {}
   }
 
-  async function checkWebrtcOffers(syncId) {
-    if (!syncId || !isSyncEnabled() || localDevicePaused) return;
+  async function setDevicePaused(targetDeviceId, paused) {
+    const syncId = await deriveSyncId(getSyncCode());
+    if (!syncId || !targetDeviceId) return;
     try {
-      const r = await fetch(`${RTDB_BASE}/${syncId}/webrtc.json`, { cache: 'no-store' });
-      const data = await r.json();
-      if (!data || typeof data !== 'object') return;
-      const myId = getDeviceId();
-      for (const [callKey, callData] of Object.entries(data)) {
-        if (callData && callData.to === myId && callData.offer && !callData.answer) {
-          acceptIncomingOffer(syncId, callKey, callData);
-        }
+      await fetch(`${RTDB_BASE}/${syncId}/devices/${encodeURIComponent(targetDeviceId)}.json`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paused: Boolean(paused), lastSeen: Date.now() }),
+      });
+      if (targetDeviceId === getDeviceId()) {
+        localDevicePaused = Boolean(paused);
+        if (!paused) processIncomingTickets(syncId);
+      }
+      if (cachedDevices[targetDeviceId]) cachedDevices[targetDeviceId].paused = Boolean(paused);
+      updateSettingsCardUI();
+      renderSyncDevicesList();
+    } catch (_) {}
+  }
+
+  async function removeDevice(targetDeviceId) {
+    const syncId = await deriveSyncId(getSyncCode());
+    if (!syncId || !targetDeviceId) return;
+    try {
+      await fetch(`${RTDB_BASE}/${syncId}/devices/${encodeURIComponent(targetDeviceId)}.json`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ removed: true, paused: true, online: false, lastSeen: Date.now() }),
+      });
+      delete cachedDevices[targetDeviceId];
+      if (targetDeviceId === getDeviceId()) {
+        handleSelfRemoved();
+      } else {
+        await expireCompletedTickets(syncId);
+        renderSyncDevicesList();
+        showSyncToast('Device removed from sync');
       }
     } catch (_) {}
   }
@@ -882,22 +567,13 @@
     const syncId = await deriveSyncId(getSyncCode());
     if (!syncId) return;
     await pullDevices(syncId);
-    await pullTickets(syncId);
-    await checkWebrtcOffers(syncId);
-    await seedNeededPeers(syncId);
+    await processIncomingTickets(syncId);
   }
 
   function stopRealtime() {
     if (devicesSse) { try { devicesSse.close(); } catch (_) {} devicesSse = null; }
     if (ticketsSse) { try { ticketsSse.close(); } catch (_) {} ticketsSse = null; }
-    if (webrtcSse) { try { webrtcSse.close(); } catch (_) {} webrtcSse = null; }
-    if (signalsSse) { try { signalsSse.close(); } catch (_) {} signalsSse = null; }
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-    warmChannels.forEach((w) => { try { w.pc.close(); } catch (_) {} });
-    warmChannels.clear();
-    activePeers.forEach((pc) => { try { pc.close(); } catch (_) {} });
-    activePeers.clear();
-    pendingSdpCallbacks.clear();
   }
 
   async function startRealtime() {
@@ -911,10 +587,7 @@
     await pullDevices(syncId);
     if (!isSyncEnabled()) return;
     await registerCurrentDevice(syncId, true);
-    await pullTickets(syncId);
-    await sendSyncRequestSignal(syncId);
-    await checkWebrtcOffers(syncId);
-    await seedNeededPeers(syncId);
+    await processIncomingTickets(syncId);
 
     if (typeof EventSource === 'function') {
       try {
@@ -924,37 +597,15 @@
         devicesSse.addEventListener('patch', onDev);
 
         ticketsSse = new EventSource(`${RTDB_BASE}/${syncId}/tickets.json`);
-        const onTicket = async () => {
-          await pullTickets(syncId);
-          await seedNeededPeers(syncId);
-        };
+        const onTicket = () => processIncomingTickets(syncId);
         ticketsSse.addEventListener('put', onTicket);
         ticketsSse.addEventListener('patch', onTicket);
-
-        webrtcSse = new EventSource(`${RTDB_BASE}/${syncId}/webrtc.json`);
-        const onRtc = () => {
-          pendingSdpCallbacks.forEach((fn) => fn());
-          checkWebrtcOffers(syncId);
-        };
-        webrtcSse.addEventListener('put', onRtc);
-        webrtcSse.addEventListener('patch', onRtc);
-
-        signalsSse = new EventSource(`${RTDB_BASE}/${syncId}/signals.json`);
-        const onSig = async () => {
-          await pullDevices(syncId);
-          await pullTickets(syncId);
-          await seedNeededPeers(syncId);
-        };
-        signalsSse.addEventListener('put', onSig);
-        signalsSse.addEventListener('patch', onSig);
       } catch (_) {}
     }
 
     pollTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        pullNow();
-      }
-    }, 8000);
+      if (document.visibilityState === 'visible') pullNow();
+    }, 10000);
   }
 
   window.addEventListener('pagehide', () => {
@@ -970,7 +621,6 @@
       if (!syncId) return;
       if (document.visibilityState === 'visible') {
         registerCurrentDevice(syncId, true);
-        sendSyncRequestSignal(syncId);
         pullNow();
       }
     });
@@ -1158,9 +808,7 @@
     if (typeof window.showView === 'function') {
       window.showView('sync-devices');
     }
-    if (isSyncEnabled()) {
-      pullNow();
-    }
+    if (isSyncEnabled()) pullNow();
   };
 
   window.setPixKitSyncEnabled = setSyncEnabled;
