@@ -4,7 +4,7 @@
   const RTDB_BASE =
     'https://pixkit-a7862-default-rtdb.asia-southeast1.firebasedatabase.app/device_sync';
   // Update this URL after deploying pixkit-sync-worker on Cloudflare Workers
-  const DEFAULT_R2_RELAY_URL = 'https://pixkit-sync-relay.pixkit.workers.dev';
+  const DEFAULT_R2_RELAY_URL = 'https://pixkit-sync-relay.rishiraj29112009.workers.dev';
   const SYNC_ENABLED_KEY = 'pixkit_sync_enabled_v1';
   const SYNC_CODE_KEY = 'pixkit_sync_code_v1';
   const SYNC_DEVICE_ID_KEY = 'pixkit_sync_device_id_v1';
