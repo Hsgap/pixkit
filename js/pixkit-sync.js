@@ -12,12 +12,10 @@
   const SYNC_FEATURES_KEY = 'pixkit_sync_features_v1';
   const SYNC_PAIRED_KEY = 'pixkit_sync_paired_v1';
 
-  let devicesSse = null;
-  let ticketsSse = null;
-  let handoffSse = null;
-  let prefsSse = null;
-  let presetsSse = null;
+  let rootSse = null;
   let pollTimer = null;
+  let cachedSyncCodeForId = '';
+  let cachedDerivedSyncId = '';
   let applyingRemote = false;
   let localDevicePaused = false;
   let cachedDevices = {};
@@ -138,12 +136,16 @@
   async function deriveSyncId(code) {
     const clean = normalizeSyncCode(code);
     if (!clean) return '';
+    if (clean === cachedSyncCodeForId && cachedDerivedSyncId) return cachedDerivedSyncId;
     const buf = new TextEncoder().encode(`pixkit-sync:${clean}`);
     const hash = await window.crypto.subtle.digest('SHA-256', buf);
-    return Array.from(new Uint8Array(hash))
+    const id = Array.from(new Uint8Array(hash))
       .slice(0, 16)
       .map((b) => b.toString(16).padStart(2, '0'))
       .join('');
+    cachedSyncCodeForId = clean;
+    cachedDerivedSyncId = id;
+    return id;
   }
 
   async function deriveAesKey(code) {
@@ -877,11 +879,7 @@
   }
 
   function stopRealtime() {
-    if (devicesSse) { try { devicesSse.close(); } catch (_) {} devicesSse = null; }
-    if (ticketsSse) { try { ticketsSse.close(); } catch (_) {} ticketsSse = null; }
-    if (handoffSse) { try { handoffSse.close(); } catch (_) {} handoffSse = null; }
-    if (prefsSse) { try { prefsSse.close(); } catch (_) {} prefsSse = null; }
-    if (presetsSse) { try { presetsSse.close(); } catch (_) {} presetsSse = null; }
+    if (rootSse) { try { rootSse.close(); } catch (_) {} rootSse = null; }
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   }
 
@@ -909,37 +907,42 @@
 
     if (typeof EventSource === 'function') {
       try {
-        devicesSse = new EventSource(`${RTDB_BASE}/${syncId}/devices.json`);
-        const onDev = () => pullDevices(syncId);
-        devicesSse.addEventListener('put', onDev);
-        devicesSse.addEventListener('patch', onDev);
-
-        ticketsSse = new EventSource(`${RTDB_BASE}/${syncId}/tickets.json`);
-        const onTicket = () => processIncomingTickets(syncId);
-        ticketsSse.addEventListener('put', onTicket);
-        ticketsSse.addEventListener('patch', onTicket);
-
-        const myId = getDeviceId();
-        handoffSse = new EventSource(`${RTDB_BASE}/${syncId}/handoff/${encodeURIComponent(myId)}.json`);
-        const onHo = () => checkIncomingHandoff(syncId);
-        handoffSse.addEventListener('put', onHo);
-        handoffSse.addEventListener('patch', onHo);
-
-        prefsSse = new EventSource(`${RTDB_BASE}/${syncId}/prefs.json`);
-        const onPrefs = () => pullWorkspacePrefs(syncId);
-        prefsSse.addEventListener('put', onPrefs);
-        prefsSse.addEventListener('patch', onPrefs);
-
-        presetsSse = new EventSource(`${RTDB_BASE}/${syncId}/presets.json`);
-        const onPresets = () => pullPresets(syncId);
-        presetsSse.addEventListener('put', onPresets);
-        presetsSse.addEventListener('patch', onPresets);
+        rootSse = new EventSource(`${RTDB_BASE}/${syncId}.json`);
+        const onSse = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.data || '{}');
+            const p = String(parsed.path || '/');
+            if (p === '/') {
+              pullDevices(syncId);
+              processIncomingTickets(syncId);
+              checkIncomingHandoff(syncId);
+              pullWorkspacePrefs(syncId);
+              pullPresets(syncId);
+            } else if (p.startsWith('/devices')) {
+              pullDevices(syncId);
+            } else if (p.startsWith('/tickets')) {
+              processIncomingTickets(syncId);
+            } else if (p.startsWith('/handoff')) {
+              checkIncomingHandoff(syncId);
+            } else if (p.startsWith('/prefs')) {
+              pullWorkspacePrefs(syncId);
+            } else if (p.startsWith('/presets')) {
+              pullPresets(syncId);
+            }
+          } catch (_) {
+            pullNow();
+          }
+        };
+        rootSse.addEventListener('put', onSse);
+        rootSse.addEventListener('patch', onSse);
       } catch (_) {}
     }
 
     pollTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') pullNow();
-    }, 10000);
+      if (document.visibilityState === 'visible' && (!rootSse || rootSse.readyState !== 1)) {
+        pullNow();
+      }
+    }, 30000);
   }
 
   window.addEventListener('pagehide', () => {

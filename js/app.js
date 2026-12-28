@@ -529,7 +529,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (hasUserAddedImage && engine && engine.activeCanvas && engine.filename !== 'mountain-view.jpg' && !engine.isSampleArtwork) {
       try {
-        imgEl.src = engine.activeCanvas.toDataURL('image/jpeg', 0.92);
+        const srcCanvas = engine.activeCanvas;
+        const maxDim = 1400;
+        if (srcCanvas.width > maxDim || srcCanvas.height > maxDim) {
+          const scale = maxDim / Math.max(srcCanvas.width, srcCanvas.height);
+          const tmp = document.createElement('canvas');
+          tmp.width = Math.max(1, Math.round(srcCanvas.width * scale));
+          tmp.height = Math.max(1, Math.round(srcCanvas.height * scale));
+          tmp.getContext('2d').drawImage(srcCanvas, 0, 0, tmp.width, tmp.height);
+          imgEl.src = tmp.toDataURL('image/jpeg', 0.88);
+        } else {
+          imgEl.src = srcCanvas.toDataURL('image/jpeg', 0.9);
+        }
         imgEl.classList.remove('stage-img-fade-down', 'stage-img-fade-up-prep', 'stage-img-fade-up-active');
         imgEl.style.display = 'block';
         artworkEl.style.display = 'none';
