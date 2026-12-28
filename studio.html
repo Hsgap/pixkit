@@ -1487,6 +1487,57 @@
               <div id="sync-devices-list" style="display:flex;flex-direction:column;gap:10px;"></div>
             </div>
           </div>
+
+          <div class="settings-panel-card full-width" id="sync-open-features-card" style="cursor:pointer;">
+            <div class="settings-card-header" style="justify-content:space-between;margin-bottom:0;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div class="settings-card-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+                  </svg>
+                </div>
+                <div>
+                  <h3>Sync Features &amp; Controls</h3>
+                  <p>Choose which sync features are active on this device</p>
+                </div>
+              </div>
+              <button type="button" class="settings-action-btn" id="sync-open-features-btn">Configure →</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="sync-features-subpage" style="display:none;flex-direction:column;gap:14px;">
+          <div class="settings-panel-card full-width">
+            <div class="settings-card-header" style="justify-content:space-between;">
+              <div>
+                <h3>Sync Features &amp; Controls</h3>
+                <p>Turn individual cross-device features on or off for this device</p>
+              </div>
+              <button type="button" class="settings-action-btn" id="sync-features-back-btn">← Back to Devices</button>
+            </div>
+            <div class="settings-card-body" style="display:flex;flex-direction:column;gap:12px;">
+              <label class="settings-toggle-row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;">
+                <div><strong>Image Sync</strong><div style="font-size:12px;color:var(--muted);">Automatically syncs exported &amp; recent images across all linked devices without cloud storage.</div></div>
+                <input type="checkbox" class="sync-feature-toggle" data-feature="syncImages" checked>
+              </label>
+              <label class="settings-toggle-row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;">
+                <div><strong>Live Handoff ("Send to Device")</strong><div style="font-size:12px;color:var(--muted);">Send your active photo and current tool to another linked device to continue editing immediately.</div></div>
+                <input type="checkbox" class="sync-feature-toggle" data-feature="syncHandoff" checked>
+              </label>
+              <label class="settings-toggle-row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;">
+                <div><strong>Theme &amp; Dynamic Colors Sync</strong><div style="font-size:12px;color:var(--muted);">Syncs Light/Dark mode, Dynamic Image Theme palette, and Language across all devices.</div></div>
+                <input type="checkbox" class="sync-feature-toggle" data-feature="syncTheme" checked>
+              </label>
+              <label class="settings-toggle-row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;">
+                <div><strong>Custom Presets Sync</strong><div style="font-size:12px;color:var(--muted);">Shares your saved tool presets across Web, Desktop, and Android.</div></div>
+                <input type="checkbox" class="sync-feature-toggle" data-feature="syncPresets" checked>
+              </label>
+              <label class="settings-toggle-row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;">
+                <div><strong>Arrival Notifications</strong><div style="font-size:12px;color:var(--muted);">Shows tap-to-open alerts when a synced image or live handoff arrives.</div></div>
+                <input type="checkbox" class="sync-feature-toggle" data-feature="syncNotifications" checked>
+              </label>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -7136,7 +7187,7 @@
   <script src="js/engine.js?v=2.6"></script>
   <script src="js/app.js?v=8.60"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-  <script src="js/pixkit-sync.js?v=1.6"></script>
+  <script src="js/pixkit-sync.js?v=1.7"></script>
   <script src="js/upscaler-onnx.js?v=1.1"></script>
   <script src="js/upscaler-ui.js?v=1.1"></script>
   <script src="js/video-upscaler.js?v=1.0"></script>

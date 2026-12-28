@@ -499,6 +499,26 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof showToast === 'function') {
       showToast(dynamicThemeMode === 'accents' ? 'Dynamic Theme: Accents & UI only' : 'Dynamic Theme: Full background & UI');
     }
+    window.PixKitSync?.pushWorkspacePrefs?.({
+      dynamicTheme: dynamicThemeEnabled,
+      dynamicMode: dynamicThemeMode,
+      dynamicC1: lastExtractedColors?.c1 || null,
+      dynamicC2: lastExtractedColors?.c2 || null,
+    });
+  };
+
+  window.applyRemoteDynamicColors = function (c1, c2, mode) {
+    if (mode === 'accents' || mode === 'full') {
+      dynamicThemeMode = mode;
+      localStorage.setItem('pixkit_dynamic_theme_mode', dynamicThemeMode);
+      syncDynamicThemeSettingsUI();
+    }
+    if (Array.isArray(c1) && c1.length === 3 && Array.isArray(c2) && c2.length === 3) {
+      lastExtractedColors = { c1: c1.map(Number), c2: c2.map(Number) };
+      if (dynamicThemeEnabled) {
+        applyDynamicImageTheme(lastExtractedColors);
+      }
+    }
   };
 
   function updateHeroPreview() {
@@ -517,6 +537,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (cols) {
           lastExtractedColors = cols;
           applyDynamicImageTheme(cols);
+          window.PixKitSync?.pushWorkspacePrefs?.({
+            dynamicTheme: dynamicThemeEnabled,
+            dynamicMode: dynamicThemeMode,
+            dynamicC1: cols.c1,
+            dynamicC2: cols.c2,
+          });
           if (ambientEl) {
             ambientEl.style.setProperty('--amb-r', cols.c1[0]);
             ambientEl.style.setProperty('--amb-g', cols.c1[1]);
@@ -1479,6 +1505,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.startPreviewFadeUp = startPreviewFadeUp;
 
   // --- Global File Upload Handling ---
+  window.handleImageFile = handleImageFile;
   function handleImageFile(file) {
     if (!file || !file.type.startsWith('image/')) {
       showToast('Please select a valid image file (JPG, PNG, WEBP, etc.)');

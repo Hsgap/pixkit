@@ -9,6 +9,7 @@
   const SYNC_DEVICE_ID_KEY = 'pixkit_sync_device_id_v1';
   const SYNC_SEEN_KEY = 'pixkit_sync_seen_v1';
   const SYNC_PRESETS_KEY = 'pixkit_sync_presets_v1';
+  const SYNC_FEATURES_KEY = 'pixkit_sync_features_v1';
 
   let devicesSse = null;
   let ticketsSse = null;
@@ -21,9 +22,36 @@
   let cachedDevices = {};
   let cachedTickets = {};
   let cachedPresets = {};
-  let lastPrefsTs = 0;
+  let lastAppliedPrefsKey = '';
   let pageWired = false;
   const downloadingIds = new Set();
+
+  function getFeatureFlags() {
+    const defaults = {
+      syncImages: true,
+      syncHandoff: true,
+      syncTheme: true,
+      syncPresets: true,
+      syncNotifications: true,
+    };
+    try {
+      const raw = JSON.parse(localStorage.getItem(SYNC_FEATURES_KEY) || '{}');
+      return { ...defaults, ...(raw && typeof raw === 'object' ? raw : {}) };
+    } catch (_) {
+      return defaults;
+    }
+  }
+
+  function isFeatureEnabled(key) {
+    return getFeatureFlags()[key] !== false;
+  }
+
+  function setFeatureEnabled(key, val) {
+    const flags = getFeatureFlags();
+    flags[key] = !!val;
+    try { localStorage.setItem(SYNC_FEATURES_KEY, JSON.stringify(flags)); } catch (_) {}
+    updateSettingsCardUI();
+  }
 
   function getRelayBase() {
     return String(window.PIXKIT_SYNC_RELAY_URL || DEFAULT_R2_RELAY_URL).replace(/\/+$/, '');
@@ -232,6 +260,7 @@
   }
 
   function notifySyncedArrival(fileName, fromDevice, onOpen) {
+    if (!isFeatureEnabled('syncNotifications')) return;
     try {
       if ('Notification' in window && Notification.permission === 'granted') {
         const n = new Notification(`Synced from ${fromDevice || 'Linked Device'}`, {
@@ -423,7 +452,7 @@
   }
 
   async function processIncomingTickets(syncId) {
-    if (!syncId || !isSyncEnabled() || localDevicePaused) return;
+    if (!syncId || !isSyncEnabled() || localDevicePaused || !isFeatureEnabled('syncImages')) return;
     try {
       const res = await fetch(`${RTDB_BASE}/${syncId}/tickets.json`, { cache: 'no-store' });
       if (!res.ok) return;
@@ -481,7 +510,7 @@
 
   // Handoff ("Continue on Desktop / Phone")
   async function checkIncomingHandoff(syncId) {
-    if (!syncId || !isSyncEnabled() || localDevicePaused) return;
+    if (!syncId || !isSyncEnabled() || localDevicePaused || !isFeatureEnabled('syncHandoff')) return;
     const myId = getDeviceId();
     try {
       const res = await fetch(`${RTDB_BASE}/${syncId}/handoff/${encodeURIComponent(myId)}.json`, {
@@ -507,11 +536,14 @@
       }).catch(() => {});
 
       const file = new File([blob], meta.name || 'handoff.png', { type: meta.mimeType || 'image/png' });
+      if (meta.toolId && typeof window.openToolWorkspace === 'function') {
+        window.openToolWorkspace(meta.toolId);
+      }
       if (typeof window.handleImageFile === 'function') {
         await window.handleImageFile(file);
       }
-      if (meta.toolId && typeof window.openToolWorkspace === 'function') {
-        window.openToolWorkspace(meta.toolId);
+      if (typeof window.updateHeroPreview === 'function') {
+        window.updateHeroPreview();
       }
       showSyncToast(`Continued ${meta.name} from ${meta.deviceLabel || 'linked device'}`);
       notifySyncedArrival(meta.name, meta.deviceLabel);
@@ -519,7 +551,7 @@
   }
 
   async function sendHandoff(targetDeviceId) {
-    if (!isSyncEnabled() || !targetDeviceId) return;
+    if (!isSyncEnabled() || !isFeatureEnabled('syncHandoff') || !targetDeviceId) return;
     const eng = window.engine;
     if (!eng || !eng.activeCanvas || eng.activeCanvas.width === 0) {
       showSyncToast('Open an image first to send it to another device');
@@ -604,35 +636,42 @@
 
   // Workspace Preferences & Presets Sync (tiny text JSON only)
   async function pushWorkspacePrefs(prefsObj) {
-    if (!isSyncEnabled() || localDevicePaused || applyingRemote) return;
+    if (!isSyncEnabled() || localDevicePaused || applyingRemote || !isFeatureEnabled('syncTheme')) return;
     const syncId = await deriveSyncId(getSyncCode());
     if (!syncId) return;
     const ts = Date.now();
-    lastPrefsTs = ts;
+    lastAppliedPrefsKey = `${getDeviceId()}_${ts}`;
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark' || document.documentElement.classList.contains('dark');
+    const dynOn = prefsObj.dynamicTheme !== undefined ? prefsObj.dynamicTheme : (localStorage.getItem('pixkit_dynamic_theme') !== 'false');
+    const dynMode = prefsObj.dynamicMode || localStorage.getItem('pixkit_dynamic_theme_mode') || 'full';
+    const bodyObj = {
+      theme: prefsObj.theme || (isDark ? 'dark' : 'light'),
+      dynamicTheme: dynOn,
+      dynamicMode: dynMode,
+      lang: prefsObj.lang || localStorage.getItem('pixkit_lang') || 'en',
+      sourceDeviceId: getDeviceId(),
+      updatedAt: ts,
+    };
+    if (Array.isArray(prefsObj.dynamicC1) && prefsObj.dynamicC1.length === 3) bodyObj.dynamicC1 = prefsObj.dynamicC1;
+    if (Array.isArray(prefsObj.dynamicC2) && prefsObj.dynamicC2.length === 3) bodyObj.dynamicC2 = prefsObj.dynamicC2;
     try {
       await fetch(`${RTDB_BASE}/${syncId}/prefs.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          theme: prefsObj.theme || (isDark ? 'dark' : 'light'),
-          dynamicTheme: prefsObj.dynamicTheme !== undefined ? prefsObj.dynamicTheme : true,
-          lang: prefsObj.lang || localStorage.getItem('pixkit_lang') || 'en',
-          sourceDeviceId: getDeviceId(),
-          updatedAt: ts,
-        }),
+        body: JSON.stringify(bodyObj),
       });
     } catch (_) {}
   }
 
   async function pullWorkspacePrefs(syncId) {
-    if (!syncId || !isSyncEnabled() || localDevicePaused) return;
+    if (!syncId || !isSyncEnabled() || localDevicePaused || !isFeatureEnabled('syncTheme')) return;
     try {
       const r = await fetch(`${RTDB_BASE}/${syncId}/prefs.json`, { cache: 'no-store' });
       const data = await r.json();
       if (!data || data.sourceDeviceId === getDeviceId()) return;
-      if ((data.updatedAt || 0) <= lastPrefsTs) return;
-      lastPrefsTs = data.updatedAt;
+      const key = `${data.sourceDeviceId || ''}_${data.updatedAt || 0}`;
+      if (key === lastAppliedPrefsKey) return;
+      lastAppliedPrefsKey = key;
       applyingRemote = true;
       try {
         if (data.theme && typeof window.setAppTheme === 'function') {
@@ -641,6 +680,9 @@
         }
         if (typeof data.dynamicTheme === 'boolean' && typeof window.setDynamicThemeEnabled === 'function') {
           window.setDynamicThemeEnabled(data.dynamicTheme);
+        }
+        if (typeof window.applyRemoteDynamicColors === 'function' && (data.dynamicC1 || data.dynamicMode)) {
+          window.applyRemoteDynamicColors(data.dynamicC1, data.dynamicC2, data.dynamicMode);
         }
       } finally {
         applyingRemote = false;
@@ -654,7 +696,7 @@
     const entry = { id, name, toolId, settings: settings || {}, updatedAt: Date.now() };
     cachedPresets[id] = entry;
     try { localStorage.setItem(SYNC_PRESETS_KEY, JSON.stringify(cachedPresets)); } catch (_) {}
-    if (!isSyncEnabled() || localDevicePaused) return;
+    if (!isSyncEnabled() || localDevicePaused || !isFeatureEnabled('syncPresets')) return;
     const syncId = await deriveSyncId(getSyncCode());
     if (!syncId) return;
     await fetch(`${RTDB_BASE}/${syncId}/presets/${encodeURIComponent(id)}.json`, {
@@ -665,7 +707,7 @@
   }
 
   async function pullPresets(syncId) {
-    if (!syncId || !isSyncEnabled()) return;
+    if (!syncId || !isSyncEnabled() || !isFeatureEnabled('syncPresets')) return;
     try {
       const r = await fetch(`${RTDB_BASE}/${syncId}/presets.json`, { cache: 'no-store' });
       const data = await r.json();
@@ -728,7 +770,7 @@
   }
 
   async function pushRecentItem(opts) {
-    if (!isSyncEnabled() || localDevicePaused || applyingRemote) return;
+    if (!isSyncEnabled() || localDevicePaused || applyingRemote || !isFeatureEnabled('syncImages')) return;
     if (!opts || !opts.name || opts.category === 'pdf') return;
     const blob = opts.blob;
     if (!blob || !blob.type?.startsWith('image/')) return;
@@ -943,7 +985,7 @@
     const enabled = isSyncEnabled();
     const count = Object.keys(cachedDevices).length;
     if (toggle) toggle.checked = enabled;
-    if (hoBtn) hoBtn.style.display = enabled ? '' : 'none';
+    if (hoBtn) hoBtn.style.display = (enabled && isFeatureEnabled('syncHandoff')) ? '' : 'none';
     if (badge) {
       badge.textContent = !enabled ? 'Off' : localDevicePaused ? 'Paused' : 'Live';
       badge.style.background = !enabled
@@ -1082,10 +1124,37 @@
         removeDevice(devId);
       }
     });
+
+    const showSubpage = (showFeatures) => {
+      const mainGrid = document.querySelector('#sync-page-root .settings-bento-grid');
+      const subpage = document.getElementById('sync-features-subpage');
+      if (mainGrid) mainGrid.style.display = showFeatures ? 'none' : '';
+      if (subpage) subpage.style.display = showFeatures ? 'flex' : 'none';
+      if (showFeatures) {
+        const flags = getFeatureFlags();
+        document.querySelectorAll('.sync-feature-toggle').forEach((el) => {
+          const k = el.getAttribute('data-feature');
+          if (k) el.checked = flags[k] !== false;
+        });
+      }
+    };
+
+    document.getElementById('sync-open-features-card')?.addEventListener('click', () => showSubpage(true));
+    document.getElementById('sync-features-back-btn')?.addEventListener('click', () => showSubpage(false));
+    document.querySelectorAll('.sync-feature-toggle').forEach((el) => {
+      el.addEventListener('change', () => {
+        const k = el.getAttribute('data-feature');
+        if (k) setFeatureEnabled(k, el.checked);
+      });
+    });
   }
 
   function renderSyncDevicesPage() {
     wireSyncDevicesPage();
+    const mainGrid = document.querySelector('#sync-page-root .settings-bento-grid');
+    const subpage = document.getElementById('sync-features-subpage');
+    if (mainGrid) mainGrid.style.display = '';
+    if (subpage) subpage.style.display = 'none';
     const enabled = isSyncEnabled();
     const code = getSyncCode();
     const masterToggle = document.getElementById('sync-page-master-toggle');
