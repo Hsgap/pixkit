@@ -10,6 +10,7 @@
   const SYNC_SEEN_KEY = 'pixkit_sync_seen_v1';
   const SYNC_PRESETS_KEY = 'pixkit_sync_presets_v1';
   const SYNC_FEATURES_KEY = 'pixkit_sync_features_v1';
+  const SYNC_PAIRED_KEY = 'pixkit_sync_paired_v1';
 
   let devicesSse = null;
   let ticketsSse = null;
@@ -1056,9 +1057,7 @@
               <button type="button" class="settings-action-btn" data-sync-action="pause" data-device-id="${escapeHtml(d.deviceId)}" data-paused="${paused ? '1' : '0'}">
                 ${paused ? 'Resume Sync' : 'Stop Syncing'}
               </button>
-              <button type="button" class="settings-action-btn" style="color:#dc2626;border-color:rgba(220,38,38,0.28);" data-sync-action="remove" data-device-id="${escapeHtml(d.deviceId)}">
-                Remove
-              </button>
+              ${isMe ? '' : `<button type="button" class="settings-action-btn" style="color:#dc2626;border-color:rgba(220,38,38,0.28);" data-sync-action="remove" data-device-id="${escapeHtml(d.deviceId)}">Remove</button>`}
             </div>
           </div>
         `;
@@ -1073,17 +1072,20 @@
     pageWired = true;
 
     const statusMsg = document.getElementById('sync-page-status-msg');
-    document.getElementById('sync-page-copy-btn')?.addEventListener('click', async () => {
+    const copyCode = async () => {
       const code = getSyncCode();
       try {
         await navigator.clipboard.writeText(code);
         if (statusMsg) statusMsg.textContent = `Copied ${code} to clipboard.`;
       } catch (_) {}
-    });
+    };
+    document.getElementById('sync-page-copy-btn')?.addEventListener('click', copyCode);
+    document.getElementById('sync-page-paired-copy-btn')?.addEventListener('click', copyCode);
 
     document.getElementById('sync-page-regen-btn')?.addEventListener('click', () => {
       const next = generateSyncCode();
       localStorage.setItem(SYNC_CODE_KEY, next);
+      localStorage.setItem(SYNC_PAIRED_KEY, '0');
       cachedDevices = {};
       cachedTickets = {};
       if (isSyncEnabled()) startRealtime();
@@ -1099,11 +1101,35 @@
         return;
       }
       localStorage.setItem(SYNC_CODE_KEY, code);
+      localStorage.setItem(SYNC_PAIRED_KEY, '1');
       if (input) input.value = '';
       cachedDevices = {};
       cachedTickets = {};
       setSyncEnabled(true);
       if (statusMsg) statusMsg.textContent = `Linked to ${code}. Syncing devices in real time.`;
+    });
+
+    document.getElementById('sync-page-exit-btn')?.addEventListener('click', async () => {
+      const oldCode = getSyncCode();
+      const myId = getDeviceId();
+      try {
+        const oldSyncId = await deriveSyncId(oldCode);
+        if (oldSyncId) {
+          await fetch(`${RTDB_BASE}/${oldSyncId}/devices/${encodeURIComponent(myId)}.json`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ removed: true, paused: true, online: false, lastSeen: Date.now() }),
+          }).catch(() => {});
+        }
+      } catch (_) {}
+      const next = generateSyncCode();
+      localStorage.setItem(SYNC_CODE_KEY, next);
+      localStorage.setItem(SYNC_PAIRED_KEY, '0');
+      cachedDevices = {};
+      cachedTickets = {};
+      if (isSyncEnabled()) startRealtime();
+      renderSyncDevicesPage();
+      if (statusMsg) statusMsg.textContent = `Exited sync group. Your new code is ${next}.`;
     });
 
     document.getElementById('sync-page-refresh-btn')?.addEventListener('click', async () => {
@@ -1126,16 +1152,36 @@
     });
 
     const showSubpage = (showFeatures) => {
-      const mainGrid = document.querySelector('#sync-page-root .settings-bento-grid');
+      const mainGrid = document.getElementById('sync-main-grid');
       const subpage = document.getElementById('sync-features-subpage');
-      if (mainGrid) mainGrid.style.display = showFeatures ? 'none' : '';
-      if (subpage) subpage.style.display = showFeatures ? 'flex' : 'none';
+      if (!mainGrid || !subpage) return;
       if (showFeatures) {
         const flags = getFeatureFlags();
         document.querySelectorAll('.sync-feature-toggle').forEach((el) => {
           const k = el.getAttribute('data-feature');
           if (k) el.checked = flags[k] !== false;
         });
+        mainGrid.style.opacity = '0';
+        mainGrid.style.transform = 'translateX(-12px)';
+        setTimeout(() => {
+          mainGrid.style.display = 'none';
+          subpage.style.display = 'flex';
+          requestAnimationFrame(() => {
+            subpage.style.opacity = '1';
+            subpage.style.transform = 'translateX(0)';
+          });
+        }, 160);
+      } else {
+        subpage.style.opacity = '0';
+        subpage.style.transform = 'translateX(16px)';
+        setTimeout(() => {
+          subpage.style.display = 'none';
+          mainGrid.style.display = '';
+          requestAnimationFrame(() => {
+            mainGrid.style.opacity = '1';
+            mainGrid.style.transform = 'translateX(0)';
+          });
+        }, 160);
       }
     };
 
@@ -1151,19 +1197,43 @@
 
   function renderSyncDevicesPage() {
     wireSyncDevicesPage();
-    const mainGrid = document.querySelector('#sync-page-root .settings-bento-grid');
+    const mainGrid = document.getElementById('sync-main-grid');
     const subpage = document.getElementById('sync-features-subpage');
-    if (mainGrid) mainGrid.style.display = '';
-    if (subpage) subpage.style.display = 'none';
+    if (mainGrid) {
+      mainGrid.style.display = '';
+      mainGrid.style.opacity = '1';
+      mainGrid.style.transform = 'translateX(0)';
+    }
+    if (subpage) {
+      subpage.style.display = 'none';
+      subpage.style.opacity = '0';
+    }
     const enabled = isSyncEnabled();
     const code = getSyncCode();
+    const isPaired = enabled && (localStorage.getItem(SYNC_PAIRED_KEY) === '1' || Object.keys(cachedDevices).length > 1);
     const masterToggle = document.getElementById('sync-page-master-toggle');
     const masterLabel = document.getElementById('sync-page-master-label');
     const codeEl = document.getElementById('sync-page-code-display');
+    const pairedCodeEl = document.getElementById('sync-page-paired-code-display');
+    const unpairedView = document.getElementById('sync-pair-unpaired-view');
+    const pairedView = document.getElementById('sync-pair-paired-view');
+    const pairSub = document.getElementById('sync-pair-card-sub');
     if (masterToggle) masterToggle.checked = enabled;
     if (masterLabel) masterLabel.textContent = enabled ? 'Syncing On' : 'Syncing Off';
     if (codeEl) codeEl.textContent = code;
-    drawQrCode(document.getElementById('sync-page-qr-canvas'), code);
+    if (pairedCodeEl) pairedCodeEl.textContent = code;
+    if (unpairedView) unpairedView.style.display = isPaired ? 'none' : 'flex';
+    if (pairedView) pairedView.style.display = isPaired ? 'flex' : 'none';
+    if (pairSub) {
+      pairSub.textContent = isPaired
+        ? 'Shared Sync Group · Exit first to join a different group'
+        : 'Enter your code on another device once to connect it here';
+    }
+    if (isPaired) {
+      drawQrCode(document.getElementById('sync-page-qr-paired-canvas'), code);
+    } else {
+      drawQrCode(document.getElementById('sync-page-qr-canvas'), code);
+    }
     renderSyncDevicesList();
   }
 
