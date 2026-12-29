@@ -11226,7 +11226,8 @@ body,
 #edit-view.active,
 #convert-view.active,
 #document-view.active,
-#settings-view.active {
+#settings-view.active,
+#sync-devices-view.active {
   display: flex;
   flex-direction: column;
   height: calc(100vh - 78px);
@@ -11241,7 +11242,8 @@ body,
   #edit-view.active,
   #convert-view.active,
   #document-view.active,
-  #settings-view.active {
+  #settings-view.active,
+  #sync-devices-view.active {
     height: calc(100vh - 56px);
     height: calc(100dvh - 56px);
     padding-top: 16px !important;
@@ -11252,7 +11254,8 @@ body,
 #edit-view.active .page-title,
 #convert-view.active .page-title,
 #document-view.active .page-title,
-#settings-view.active .page-title {
+#settings-view.active .page-title,
+#sync-devices-view.active .page-title {
   flex-shrink: 0;
   margin-bottom: 10px;
 }
@@ -11260,7 +11263,9 @@ body,
 #edit-view.active .tool-rows-list,
 #convert-view.active .tool-rows-list,
 #document-view.active .tool-rows-list,
-#settings-view.active .settings-cards-grid {
+#settings-view.active .settings-cards-grid,
+#sync-devices-view.active #sync-main-grid,
+#sync-devices-view.active #sync-features-subpage {
   flex: 1 1 0px;
   min-height: 0;
   overflow-y: auto;
@@ -11289,7 +11294,9 @@ body,
 #edit-view.active .tool-rows-list::-webkit-scrollbar,
 #convert-view.active .tool-rows-list::-webkit-scrollbar,
 #document-view.active .tool-rows-list::-webkit-scrollbar,
-#settings-view.active .settings-cards-grid::-webkit-scrollbar {
+#settings-view.active .settings-cards-grid::-webkit-scrollbar,
+#sync-devices-view.active #sync-main-grid::-webkit-scrollbar,
+#sync-devices-view.active #sync-features-subpage::-webkit-scrollbar {
   width: 0;
   display: none;
 }
