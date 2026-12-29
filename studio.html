@@ -1423,12 +1423,17 @@
             <h1 style="margin-top:8px;">Synced Devices</h1>
             <p class="subtitle">Manage connected Android, Web &amp; Desktop devices sharing recent images in real time.</p>
           </div>
-          <div style="display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:9999px;border:1px solid var(--line-strong);background:var(--white);">
-            <span id="sync-page-master-label" style="font-size:13px;font-weight:700;color:var(--ink);">Syncing Off</span>
-            <label class="switch-box" title="Turn Syncing On or Off">
-              <input type="checkbox" id="sync-page-master-toggle" onchange="setPixKitSyncEnabled && setPixKitSyncEnabled(this.checked)">
-              <span class="slider-round"></span>
-            </label>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="settings-action-btn" onclick="window.openPixKitBugReport && window.openPixKitBugReport('Cross-Device Sync', true)" title="Report a bug in Cross-Device Sync">
+              <i class="fa-solid fa-bug" style="margin-right:5px;"></i>Report Bug
+            </button>
+            <div style="display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:9999px;border:1px solid var(--line-strong);background:var(--white);">
+              <span id="sync-page-master-label" style="font-size:13px;font-weight:700;color:var(--ink);">Syncing Off</span>
+              <label class="switch-box" title="Turn Syncing On or Off">
+                <input type="checkbox" id="sync-page-master-toggle" onchange="setPixKitSyncEnabled && setPixKitSyncEnabled(this.checked)">
+                <span class="slider-round"></span>
+              </label>
+            </div>
           </div>
         </div>
 
