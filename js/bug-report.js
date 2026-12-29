@@ -644,6 +644,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             platform: platformVal === 'desktop' ? 'Desktop (macOS/PC)' : 'Web Studio',
+            reportId: rtdbId || '',
             tool: chosenTool,
             category,
             email: cleanEmail,
