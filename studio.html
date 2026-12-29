@@ -345,11 +345,11 @@
               </div>
 
               <div class="app-banner-actions">
-                <a href="https://github.com/Hsgap/pixkit/releases/tag/desktop-v1.0.32" target="_blank" rel="noopener" class="app-banner-btn btn-group" title="View v1.0.32 Release Notes &amp; First-Launch Instructions">
-                  <span>v1.0.32 &bull; 61 MB</span>
+                <a href="https://github.com/Hsgap/pixkit/releases/tag/desktop-v1.0.33" target="_blank" rel="noopener" class="app-banner-btn btn-group" title="View v1.0.33 Release Notes &amp; First-Launch Instructions">
+                  <span>v1.0.33 &bull; 61 MB</span>
                   <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 11px;"></i>
                 </a>
-                <a href="https://github.com/Hsgap/pixkit/releases/download/desktop-v1.0.32/PixKit-Desktop-Studio-1.0.32-macOS-arm64.dmg" target="_blank" rel="noopener" class="app-banner-btn btn-play" title="Download PixKit Desktop Studio for macOS (.dmg)">
+                <a href="https://github.com/Hsgap/pixkit/releases/download/desktop-v1.0.33/PixKit-Desktop-Studio-1.0.33-macOS-arm64.dmg" target="_blank" rel="noopener" class="app-banner-btn btn-play" title="Download PixKit Desktop Studio for macOS (.dmg)">
                   <i class="fa-brands fa-apple" style="font-size: 14px;"></i>
                   <span>Download for Mac</span>
                 </a>
@@ -1508,6 +1508,29 @@
               <div id="sync-devices-list" style="display:flex;flex-direction:column;gap:14px;"></div>
             </div>
           </div>
+
+          <details class="settings-panel-card full-width" style="cursor:pointer;">
+            <summary class="settings-card-header" style="justify-content:space-between;margin-bottom:0;list-style:none;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div class="settings-card-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                  </svg>
+                </div>
+                <div>
+                  <h3>How Sync &amp; Zero-Storage Privacy Work</h3>
+                  <p>See how your photos travel privately with zero cloud storage</p>
+                </div>
+              </div>
+              <span class="settings-action-btn">Read Note ▾</span>
+            </summary>
+            <div class="settings-card-body" style="padding-top:16px;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.55;color:var(--muted);cursor:default;">
+              <div><strong style="color:var(--ink);">1. End-to-End Encrypted (AES-256-GCM):</strong> Your Sync Code creates an encryption key locally on your devices. Photos are encrypted before leaving your device so no server can ever view them.</div>
+              <div><strong style="color:var(--ink);">2. Zero Cloud Storage (Relay Only):</strong> Encrypted data passes through a temporary relay only to reach your linked devices and is <strong>deleted immediately</strong> once delivered.</div>
+              <div><strong style="color:var(--ink);">3. Stored Only on Your Devices:</strong> Your full-resolution photos, edits, and recent files live strictly on your phone, tablet, and PC — never in a cloud library.</div>
+              <div><strong style="color:var(--ink);">4. Role of Cloud Signaling:</strong> Lightweight signaling only tracks device online status, delivery checkmarks, and tiny theme/preset preferences so devices stay in sync effortlessly.</div>
+            </div>
+          </details>
         </div>
 
         <div id="sync-features-subpage" style="display:none;width:100%;max-width:960px;margin:0 auto;flex-direction:column;gap:14px;opacity:0;transform:translateX(16px);transition:opacity .22s ease,transform .22s ease;">
