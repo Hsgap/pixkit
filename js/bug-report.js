@@ -6,6 +6,7 @@
   const RTDB_BUG_STATUS_BASE =
     'https://pixkit-a7862-default-rtdb.asia-southeast1.firebasedatabase.app/bug_status';
   const FORMSUBMIT_URL = 'https://formsubmit.co/ajax/support@pixkit.site';
+  const BUG_NOTIFY_URL = 'https://pixkit-sync-relay.rishiraj29112009.workers.dev/notify-bug';
   const BUG_HISTORY_KEY = 'pixkit_bug_history_v1';
 
   function isDesktopRuntime() {
@@ -637,6 +638,20 @@
         const ok = rtdbOk || formOk;
 
         if (!ok) throw new Error('Network error while sending bug report.');
+
+        fetch(BUG_NOTIFY_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            platform: platformVal === 'desktop' ? 'Desktop (macOS/PC)' : 'Web Studio',
+            tool: chosenTool,
+            category,
+            email: cleanEmail,
+            device: diag.device,
+            appVersion: appVer,
+            message: cleanMessage,
+          }),
+        }).catch(() => {});
 
         if (rtdbOk && rtdbId) {
           fetch(`${RTDB_BUG_STATUS_BASE}/${rtdbId}.json`, {
