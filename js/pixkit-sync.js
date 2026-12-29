@@ -22,6 +22,7 @@
   let cachedTickets = {};
   let cachedPresets = {};
   let lastAppliedPrefsKey = '';
+  const lastAppliedFieldKey = {};
   let pageWired = false;
   const downloadingIds = new Set();
 
@@ -637,31 +638,41 @@
     }, 0);
   }
 
-  // Workspace Preferences & Presets Sync (tiny text JSON only)
+  // Workspace Preferences & Presets Sync (Per-field LWW/CRDT PATCH so 2-way edits never clobber each other)
   async function pushWorkspacePrefs(prefsObj) {
     if (!isSyncEnabled() || localDevicePaused || applyingRemote || !isFeatureEnabled('syncTheme')) return;
     const syncId = await deriveSyncId(getSyncCode());
     if (!syncId) return;
     const ts = Date.now();
-    lastAppliedPrefsKey = `${getDeviceId()}_${ts}`;
-    const isDark = document.documentElement.getAttribute('data-theme') === 'dark' || document.documentElement.classList.contains('dark');
-    const dynOn = prefsObj.dynamicTheme !== undefined ? prefsObj.dynamicTheme : (localStorage.getItem('pixkit_dynamic_theme') !== 'false');
-    const dynMode = prefsObj.dynamicMode || localStorage.getItem('pixkit_dynamic_theme_mode') || 'full';
-    const bodyObj = {
-      theme: prefsObj.theme || (isDark ? 'dark' : 'light'),
-      dynamicTheme: dynOn,
-      dynamicMode: dynMode,
-      lang: prefsObj.lang || localStorage.getItem('pixkit_lang') || 'en',
-      sourceDeviceId: getDeviceId(),
-      updatedAt: ts,
-    };
-    if (Array.isArray(prefsObj.dynamicC1) && prefsObj.dynamicC1.length === 3) bodyObj.dynamicC1 = prefsObj.dynamicC1;
-    if (Array.isArray(prefsObj.dynamicC2) && prefsObj.dynamicC2.length === 3) bodyObj.dynamicC2 = prefsObj.dynamicC2;
+    const myId = getDeviceId();
+    const patch = {};
+    if (prefsObj.theme) {
+      patch.theme = { value: prefsObj.theme, ts, src: myId };
+      lastAppliedFieldKey.theme = `${myId}_${ts}`;
+    }
+    if (typeof prefsObj.dynamicTheme === 'boolean') {
+      patch.dynamicTheme = { value: prefsObj.dynamicTheme, ts, src: myId };
+      lastAppliedFieldKey.dynamicTheme = `${myId}_${ts}`;
+    }
+    if (prefsObj.dynamicMode) {
+      patch.dynamicMode = { value: prefsObj.dynamicMode, ts, src: myId };
+      lastAppliedFieldKey.dynamicMode = `${myId}_${ts}`;
+    }
+    if (Array.isArray(prefsObj.dynamicC1) && prefsObj.dynamicC1.length === 3 &&
+        Array.isArray(prefsObj.dynamicC2) && prefsObj.dynamicC2.length === 3) {
+      patch.dynamicColors = { c1: prefsObj.dynamicC1, c2: prefsObj.dynamicC2, ts, src: myId };
+      lastAppliedFieldKey.dynamicColors = `${myId}_${ts}`;
+    }
+    if (prefsObj.lang) {
+      patch.lang = { value: prefsObj.lang, ts, src: myId };
+      lastAppliedFieldKey.lang = `${myId}_${ts}`;
+    }
+    if (Object.keys(patch).length === 0) return;
     try {
-      await fetch(`${RTDB_BASE}/${syncId}/prefs.json`, {
-        method: 'PUT',
+      await fetch(`${RTDB_BASE}/${syncId}/prefs/fields.json`, {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(bodyObj),
+        body: JSON.stringify(patch),
       });
     } catch (_) {}
   }
@@ -669,23 +680,30 @@
   async function pullWorkspacePrefs(syncId) {
     if (!syncId || !isSyncEnabled() || localDevicePaused || !isFeatureEnabled('syncTheme')) return;
     try {
-      const r = await fetch(`${RTDB_BASE}/${syncId}/prefs.json`, { cache: 'no-store' });
-      const data = await r.json();
-      if (!data || data.sourceDeviceId === getDeviceId()) return;
-      const key = `${data.sourceDeviceId || ''}_${data.updatedAt || 0}`;
-      if (key === lastAppliedPrefsKey) return;
-      lastAppliedPrefsKey = key;
+      const r = await fetch(`${RTDB_BASE}/${syncId}/prefs/fields.json`, { cache: 'no-store' });
+      const fields = await r.json();
+      if (!fields || typeof fields !== 'object') return;
+      const myId = getDeviceId();
+      const shouldApply = (name, entry) => {
+        if (!entry || !entry.src || entry.src === myId) return false;
+        const k = `${entry.src}_${entry.ts || 0}`;
+        if (lastAppliedFieldKey[name] === k) return false;
+        lastAppliedFieldKey[name] = k;
+        return true;
+      };
       applyingRemote = true;
       try {
-        if (data.theme && typeof window.setAppTheme === 'function') {
+        if (shouldApply('theme', fields.theme) && fields.theme.value && typeof window.setAppTheme === 'function') {
           const cur = (document.documentElement.getAttribute('data-theme') === 'dark' || document.documentElement.classList.contains('dark')) ? 'dark' : 'light';
-          if (cur !== data.theme) window.setAppTheme(data.theme);
+          if (cur !== fields.theme.value) window.setAppTheme(fields.theme.value);
         }
-        if (typeof data.dynamicTheme === 'boolean' && typeof window.setDynamicThemeEnabled === 'function') {
-          window.setDynamicThemeEnabled(data.dynamicTheme);
+        if (shouldApply('dynamicTheme', fields.dynamicTheme) && typeof fields.dynamicTheme.value === 'boolean' && typeof window.setDynamicThemeEnabled === 'function') {
+          window.setDynamicThemeEnabled(fields.dynamicTheme.value);
         }
-        if (typeof window.applyRemoteDynamicColors === 'function' && (data.dynamicC1 || data.dynamicMode)) {
-          window.applyRemoteDynamicColors(data.dynamicC1, data.dynamicC2, data.dynamicMode);
+        const applyMode = shouldApply('dynamicMode', fields.dynamicMode) ? fields.dynamicMode.value : null;
+        const applyCols = shouldApply('dynamicColors', fields.dynamicColors) ? fields.dynamicColors : null;
+        if (typeof window.applyRemoteDynamicColors === 'function' && (applyMode || applyCols)) {
+          window.applyRemoteDynamicColors(applyCols?.c1, applyCols?.c2, applyMode);
         }
       } finally {
         applyingRemote = false;
