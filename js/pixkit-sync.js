@@ -337,6 +337,9 @@
         }
         return;
       } catch (_) {}
+    } else if (!canvas.dataset.qrRetry) {
+      canvas.dataset.qrRetry = '1';
+      setTimeout(() => drawQrCode(canvas, text), 400);
     }
   }
 
@@ -999,15 +1002,32 @@
     renderSyncDevicesPage();
   }
 
+  function injectToolHandoffButtons() {
+    document.querySelectorAll('section[id^="tool-"] .stage-topbar-tools').forEach((bar) => {
+      if (bar.id && bar.id.startsWith('pdf-')) return;
+      if (bar.querySelector('.pixkit-stage-handoff-btn')) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'stage-tool-btn pixkit-stage-handoff-btn';
+      btn.title = 'Continue editing on another linked device';
+      btn.innerHTML = '<i class="fa-solid fa-paper-plane" style="font-size:11px;color:var(--accent-olive);margin-right:4px;"></i>Send to Device';
+      btn.style.display = (isSyncEnabled() && isFeatureEnabled('syncHandoff')) ? '' : 'none';
+      btn.addEventListener('click', () => openHandoffMenu(btn));
+      bar.insertBefore(btn, bar.firstChild);
+    });
+  }
+
   function updateSettingsCardUI() {
     const toggle = document.getElementById('settings-sync-toggle');
     const badge = document.getElementById('settings-sync-status-badge');
     const codeLabel = document.getElementById('settings-sync-code-text');
-    const hoBtn = document.getElementById('topbar-handoff-btn');
     const enabled = isSyncEnabled();
+    const showHandoff = enabled && isFeatureEnabled('syncHandoff');
     const count = Object.keys(cachedDevices).length;
     if (toggle) toggle.checked = enabled;
-    if (hoBtn) hoBtn.style.display = (enabled && isFeatureEnabled('syncHandoff')) ? '' : 'none';
+    document.querySelectorAll('.pixkit-stage-handoff-btn').forEach((btn) => {
+      btn.style.display = showHandoff ? '' : 'none';
+    });
     if (badge) {
       badge.textContent = !enabled ? 'Off' : localDevicePaused ? 'Paused' : 'Live';
       badge.style.background = !enabled
@@ -1282,13 +1302,16 @@
     openDevicesPage: window.openPixKitSyncDevicesPage,
   };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      updateSettingsCardUI();
-      if (isSyncEnabled()) startRealtime();
-    });
-  } else {
+  const onBoot = () => {
+    injectToolHandoffButtons();
     updateSettingsCardUI();
+    renderSyncDevicesPage();
     if (isSyncEnabled()) startRealtime();
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', onBoot);
+  } else {
+    onBoot();
   }
 })();

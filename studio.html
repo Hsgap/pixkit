@@ -157,12 +157,6 @@
           <kbd class="shortcuts-badge">?</kbd>
         </button>
 
-        <!-- 1-Click Share Studio Button (desktop only) -->
-        <button class="shortcuts-toggle-btn desktop-only-btn" id="topbar-handoff-btn" onclick="PixKitSync && PixKitSync.openHandoffMenu(this)" title="Continue editing on another linked device" aria-label="Send to Linked Device" style="display:none;">
-          <i class="fa-solid fa-paper-plane" style="font-size: 12px; color: var(--accent-olive);"></i>
-          <span class="shortcuts-btn-text">Send to Device</span>
-        </button>
-
         <button class="shortcuts-toggle-btn desktop-only-btn" onclick="sharePixKitStudio()" title="Share PixKit (Copy Link / Share to Apps)" aria-label="Share PixKit Studio">
           <i class="fa-solid fa-share-nodes" style="font-size: 13px; color: var(--muted);"></i>
           <span class="shortcuts-btn-text">Share</span>
@@ -221,10 +215,6 @@
               <i class="fa-solid fa-share-nodes"></i> Share Studio
             </button>
           </div>
-        </div>
-
-        <div class="privacy-badge desktop-only-badge">
-          <span>🔒 100% In-Browser Private</span>
         </div>
       </div>
     </header>
@@ -1417,7 +1407,7 @@
 
       <!-- SYNCED DEVICES FULL PAGE -->
       <section class="view" id="sync-devices-view">
-        <div class="page-title">
+        <div class="page-title" style="max-width:960px;margin:0 auto 20px;">
           <div>
             <button type="button" class="back-btn" onclick="showView('settings')">← Back to Settings</button>
             <h1 style="margin-top:8px;">Synced Devices</h1>
@@ -1437,7 +1427,7 @@
           </div>
         </div>
 
-        <div class="settings-grid" id="sync-main-grid" style="max-width:960px;transition:opacity .22s ease,transform .22s ease;">
+        <div class="settings-grid" id="sync-main-grid" style="max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:18px;transition:opacity .22s ease,transform .22s ease;">
           <div class="settings-panel-card full-width" id="sync-open-features-card" style="cursor:pointer;">
             <div class="settings-card-header" style="justify-content:space-between;margin-bottom:0;">
               <div style="display:flex;align-items:center;gap:12px;">
@@ -1520,7 +1510,7 @@
           </div>
         </div>
 
-        <div id="sync-features-subpage" style="display:none;max-width:960px;flex-direction:column;gap:14px;opacity:0;transform:translateX(16px);transition:opacity .22s ease,transform .22s ease;">
+        <div id="sync-features-subpage" style="display:none;max-width:960px;margin:0 auto;flex-direction:column;gap:14px;opacity:0;transform:translateX(16px);transition:opacity .22s ease,transform .22s ease;">
           <div class="settings-panel-card full-width">
             <div class="settings-card-header" style="justify-content:space-between;">
               <div>
