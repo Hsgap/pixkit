@@ -1407,7 +1407,7 @@
 
       <!-- SYNCED DEVICES FULL PAGE -->
       <section class="view" id="sync-devices-view">
-        <div class="page-title" style="max-width:960px;margin:0 auto 20px;">
+        <div class="page-title" style="position:sticky;top:64px;z-index:15;max-width:960px;margin:0 auto 10px;padding:14px 0 22px;background:linear-gradient(to bottom, var(--paper) 74%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);">
           <div>
             <button type="button" class="back-btn" onclick="showView('settings')">← Back to Settings</button>
             <h1 style="margin-top:8px;">Synced Devices</h1>
@@ -1427,7 +1427,7 @@
           </div>
         </div>
 
-        <div class="settings-grid" id="sync-main-grid" style="max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:18px;transition:opacity .22s ease,transform .22s ease;">
+        <div class="settings-grid" id="sync-main-grid" style="max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:22px;padding-bottom:48px;transition:opacity .22s ease,transform .22s ease;">
           <div class="settings-panel-card full-width" id="sync-open-features-card" style="cursor:pointer;">
             <div class="settings-card-header" style="justify-content:space-between;margin-bottom:0;">
               <div style="display:flex;align-items:center;gap:12px;">
@@ -1505,7 +1505,7 @@
               <button type="button" class="settings-action-btn" id="sync-page-refresh-btn">Refresh</button>
             </div>
             <div class="settings-card-body">
-              <div id="sync-devices-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+              <div id="sync-devices-list" style="display:flex;flex-direction:column;gap:14px;"></div>
             </div>
           </div>
         </div>
