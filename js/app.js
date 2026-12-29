@@ -517,6 +517,16 @@ document.addEventListener('DOMContentLoaded', () => {
       lastExtractedColors = { c1: c1.map(Number), c2: c2.map(Number) };
       if (dynamicThemeEnabled) {
         applyDynamicImageTheme(lastExtractedColors);
+        const ambientEl = document.getElementById('home-ambient-glow');
+        if (ambientEl) {
+          ambientEl.style.setProperty('--amb-r', lastExtractedColors.c1[0]);
+          ambientEl.style.setProperty('--amb-g', lastExtractedColors.c1[1]);
+          ambientEl.style.setProperty('--amb-b', lastExtractedColors.c1[2]);
+          ambientEl.style.setProperty('--amb-r2', lastExtractedColors.c2[0]);
+          ambientEl.style.setProperty('--amb-g2', lastExtractedColors.c2[1]);
+          ambientEl.style.setProperty('--amb-b2', lastExtractedColors.c2[2]);
+          ambientEl.classList.add('is-active');
+        }
       }
     }
   };
