@@ -1003,6 +1003,10 @@
   }
 
   function injectToolHandoffButtons() {
+    const showHandoff = isSyncEnabled() && isFeatureEnabled('syncHandoff');
+    const handoffIcon =
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;flex-shrink:0;"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>';
+
     document.querySelectorAll('section[id^="tool-"] .stage-topbar-tools').forEach((bar) => {
       if (bar.id && bar.id.startsWith('pdf-')) return;
       if (bar.querySelector('.pixkit-stage-handoff-btn')) return;
@@ -1010,14 +1014,31 @@
       btn.type = 'button';
       btn.className = 'stage-tool-btn pixkit-stage-handoff-btn';
       btn.title = 'Continue editing on another linked device';
-      btn.innerHTML = '<i class="fa-solid fa-paper-plane" style="font-size:11px;color:var(--accent-olive);margin-right:4px;"></i>Send to Device';
-      btn.style.display = (isSyncEnabled() && isFeatureEnabled('syncHandoff')) ? '' : 'none';
+      btn.innerHTML = `${handoffIcon}<span>Send to Device</span>`;
+      btn.style.display = showHandoff ? 'inline-flex' : 'none';
+      btn.style.alignItems = 'center';
+      btn.addEventListener('click', () => openHandoffMenu(btn));
+      bar.insertBefore(btn, bar.firstChild);
+    });
+
+    document.querySelectorAll('section[id^="tool-"] .batch-hud-right').forEach((bar) => {
+      const sec = bar.closest('section[id^="tool-"]');
+      if (sec && sec.id && sec.id.includes('pdf')) return;
+      if (bar.querySelector('.pixkit-stage-handoff-btn')) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'batch-glass-btn pixkit-stage-handoff-btn';
+      btn.title = 'Continue editing on another linked device';
+      btn.innerHTML = `${handoffIcon}<span>Send to Device</span>`;
+      btn.style.display = showHandoff ? 'inline-flex' : 'none';
+      btn.style.alignItems = 'center';
       btn.addEventListener('click', () => openHandoffMenu(btn));
       bar.insertBefore(btn, bar.firstChild);
     });
   }
 
   function updateSettingsCardUI() {
+    injectToolHandoffButtons();
     const toggle = document.getElementById('settings-sync-toggle');
     const badge = document.getElementById('settings-sync-status-badge');
     const codeLabel = document.getElementById('settings-sync-code-text');
@@ -1026,7 +1047,7 @@
     const count = Object.keys(cachedDevices).length;
     if (toggle) toggle.checked = enabled;
     document.querySelectorAll('.pixkit-stage-handoff-btn').forEach((btn) => {
-      btn.style.display = showHandoff ? '' : 'none';
+      btn.style.display = showHandoff ? 'inline-flex' : 'none';
     });
     if (badge) {
       badge.textContent = !enabled ? 'Off' : localDevicePaused ? 'Paused' : 'Live';
