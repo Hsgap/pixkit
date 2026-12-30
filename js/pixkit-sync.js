@@ -603,8 +603,7 @@
     const myId = getDeviceId();
     const peers = Object.values(cachedDevices).filter((d) => d.deviceId !== myId && !d.paused);
     if (!peers.length) {
-      openPixKitSyncDevicesPage();
-      showSyncToast('Link another device first to send edits');
+      showSyncToast('No device is synced. Link another device to send.', () => openPixKitSyncDevicesPage());
       return;
     }
     if (peers.length === 1) {
