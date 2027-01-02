@@ -2149,6 +2149,11 @@
               <div id="web-upscale-separate-folder-box" style="display:none;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--white);flex-direction:column;gap:8px;">
                 <label style="font-size:11px;font-weight:700;color:var(--muted);">Folder Name</label>
                 <input id="web-upscale-separate-folder-name" type="text" class="bug-input" placeholder="PixKit_Upscaled" style="width:100%;padding:8px 10px;font-size:12.5px;">
+                <label style="font-size:11px;font-weight:700;color:var(--muted);margin-top:2px;">Save Location</label>
+                <select id="web-upscale-separate-location" class="bug-input" style="width:100%;padding:8px 10px;font-size:12px;cursor:pointer;">
+                  <option value="default">Default (Inside input folder)</option>
+                  <option value="custom">Choose specific location on PC...</option>
+                </select>
                 <button type="button" class="btn-primary" style="padding:8px 12px;font-size:12px;" onclick="saveWebUpscaleSeparateFolder()">Save to Folder</button>
               </div>
               <button type="button" class="btn-secondary" style="width:100%;text-align:left;padding:9px 12px;font-size:12px;font-weight:700;" onclick="saveWebUpscaleExistingFolder()">2. Save in Existing Folder</button>
@@ -7238,7 +7243,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script src="js/pixkit-sync.js?v=1.9"></script>
   <script src="js/upscaler-onnx.js?v=1.1"></script>
-  <script src="js/upscaler-ui.js?v=1.2"></script>
+  <script src="js/upscaler-ui.js?v=1.3"></script>
   <script src="js/video-upscaler.js?v=1.0"></script>
   <script src="js/support.js?v=8.19"></script>
   <script src="js/bug-report.js?v=1.1"></script>

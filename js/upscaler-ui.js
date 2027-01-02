@@ -1110,17 +1110,26 @@
     if (!items.length) return;
     const rawName = (document.getElementById('web-upscale-separate-folder-name')?.value || '').trim();
     const targetName = (rawName || `${folderName || 'PixKit'}_upscaled`).replace(/[\\/:"*?<>|]/g, '_');
+    const locMode = document.getElementById('web-upscale-separate-location')?.value || 'default';
     try {
       if (typeof window.showDirectoryPicker !== 'function') {
         window.downloadWebUpscaleZipFallback();
         return;
       }
-      const parentDir = await window.showDirectoryPicker({ mode: 'readwrite' });
+      let parentDir = null;
+      if (locMode === 'default' && folderDirHandle) {
+        parentDir = folderDirHandle;
+      } else {
+        parentDir = await window.showDirectoryPicker({
+          mode: 'readwrite',
+          startIn: folderDirHandle || 'downloads'
+        });
+      }
       const subDir = await parentDir.getDirectoryHandle(targetName, { create: true });
       const count = await writeItemsToDirectory(subDir, items, false);
       const card = document.getElementById('web-upscale-folder-save-card');
       if (card) card.style.display = 'none';
-      if (window.showToast) window.showToast(`✓ Saved ${count} image(s) to "${targetName}"`);
+      if (window.showToast) window.showToast(`✓ Saved ${count} image(s) to "${parentDir.name}/${targetName}"`);
       if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
         window.PixKitRemote.trackToolCompletion('upscale');
       }
