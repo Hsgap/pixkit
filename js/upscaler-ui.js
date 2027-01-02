@@ -1251,6 +1251,48 @@
     window.downloadWebUpscaleZipFallback();
   };
 
+  window.getWebUpscaleHandoffPayload = async function () {
+    if (batchZipBlob) {
+      return { blob: batchZipBlob, name: 'pixkit_upscaled_batch.zip', toolId: 'upscale', isBatch: true, count: batchFiles.length || 1 };
+    }
+    if (batchFiles.length > 1 && window.JSZip) {
+      const zip = new window.JSZip();
+      for (const f of batchFiles) zip.file(f.name, f);
+      const zb = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+      return { blob: zb, name: 'pixkit_upscale_queue.zip', toolId: 'upscale', isBatch: true, count: batchFiles.length };
+    }
+    if (upscaledCanvas) {
+      const blob = await new Promise((r) => upscaledCanvas.toBlob(r, selectedMime, selectedQuality));
+      if (blob) return { blob, name: sourceName || 'upscaled.png', toolId: 'upscale', isBatch: false, count: 1 };
+    }
+    if (batchFiles.length === 1) {
+      return { blob: batchFiles[0], name: batchFiles[0].name, toolId: 'upscale', isBatch: false, count: 1 };
+    }
+    if (sourceImage && sourceImage.src) {
+      const blob = await fetch(sourceImage.src).then((r) => r.blob());
+      return { blob, name: sourceName || 'image.png', toolId: 'upscale', isBatch: false, count: 1 };
+    }
+    return null;
+  };
+
+  window.handleWebUpscaleZipFile = async function (zipFile) {
+    if (!zipFile || !window.JSZip) return;
+    try {
+      const zip = await window.JSZip.loadAsync(zipFile);
+      const files = [];
+      for (const [k, entry] of Object.entries(zip.files)) {
+        if (entry.dir || k.startsWith('__MACOSX') || k.endsWith('.DS_Store')) continue;
+        if (!isSupportedImageName(k)) continue;
+        const b = await entry.async('blob');
+        const name = k.split('/').pop();
+        files.push(new File([b], name, { type: b.type || 'image/png' }));
+      }
+      if (files.length) {
+        loadFolderEntries(files, null, [], zipFile.name.replace(/\.zip$/i, ''));
+      }
+    } catch (_) {}
+  };
+
   window.applyWebUpscaledToStudio = function () {
     if (!upscaledCanvas) return;
     upscaledCanvas.toBlob((blob) => {

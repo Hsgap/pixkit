@@ -2068,6 +2068,8 @@ document.addEventListener('DOMContentLoaded', () => {
             category: fileCategory,
             originTool: toolOrigin,
             operation: operation || null,
+            previewUrl: previewUrl || null,
+            sourceFiles: lightSourceFiles || null,
             timestamp: Date.now()
           });
         }
@@ -10022,6 +10024,54 @@ document.addEventListener('DOMContentLoaded', () => {
       triggerBlobDownload(result.blob, result.name);
       showToast(`Downloaded ${result.name}`);
     }
+  };
+
+  window.getActiveBatchHandoffPayload = async function () {
+    const activeView = document.querySelector('section.view.active');
+    const vid = activeView ? activeView.id : '';
+    if (vid === 'tool-upscale-view' && typeof window.getWebUpscaleHandoffPayload === 'function') {
+      return await window.getWebUpscaleHandoffPayload();
+    }
+    if (vid === 'tool-batch-view' && batchState.items && batchState.items.length) {
+      if (batchLastZipBlob) {
+        return { blob: batchLastZipBlob, name: 'pixkit_batch_edit.zip', toolId: 'batch', isBatch: true, count: batchState.items.length };
+      }
+      if (batchState.items.length === 1 && batchState.items[0].originalBlob) {
+        return { blob: batchState.items[0].originalBlob, name: batchState.items[0].name, toolId: 'batch', isBatch: false, count: 1 };
+      }
+      if (window.JSZip) {
+        const zip = new window.JSZip();
+        for (const it of batchState.items) {
+          if (it.originalBlob) zip.file(it.name, it.originalBlob);
+        }
+        const zb = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+        return { blob: zb, name: 'pixkit_batch_edit.zip', toolId: 'batch', isBatch: true, count: batchState.items.length };
+      }
+    }
+    if (vid === 'tool-batch-convert-view' && typeof batchConvertState !== 'undefined' && batchConvertState.items && batchConvertState.items.length) {
+      if (batchConvertState.items.length === 1 && batchConvertState.items[0].originalBlob) {
+        return { blob: batchConvertState.items[0].originalBlob, name: batchConvertState.items[0].name, toolId: 'batch-convert', isBatch: false, count: 1 };
+      }
+      if (window.JSZip) {
+        const zip = new window.JSZip();
+        for (const it of batchConvertState.items) {
+          if (it.originalBlob) zip.file(it.name, it.originalBlob);
+        }
+        const zb = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+        return { blob: zb, name: 'pixkit_batch_convert.zip', toolId: 'batch-convert', isBatch: true, count: batchConvertState.items.length };
+      }
+    }
+    if (vid === 'tool-batch-pdf-view' && typeof batchPdfState !== 'undefined' && batchPdfState.items && batchPdfState.items.length) {
+      if (window.JSZip) {
+        const zip = new window.JSZip();
+        for (const it of batchPdfState.items) {
+          if (it.blob) zip.file(it.name, it.blob);
+        }
+        const zb = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+        return { blob: zb, name: 'pixkit_batch_pdf.zip', toolId: 'batch-pdf', isBatch: true, count: batchPdfState.items.length };
+      }
+    }
+    return null;
   };
 
   window.executeBatchExport = async function (downloadZip = true) {

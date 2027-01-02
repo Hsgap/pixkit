@@ -542,11 +542,27 @@
         method: 'DELETE',
       }).catch(() => {});
 
-      const file = new File([blob], meta.name || 'handoff.png', { type: meta.mimeType || 'image/png' });
+      const isBatchHandoff = Boolean(meta.isBatch || meta.mimeType === 'application/zip' || (meta.name && meta.name.toLowerCase().endsWith('.zip')));
+      const file = new File([blob], meta.name || (isBatchHandoff ? 'handoff.zip' : 'handoff.png'), {
+        type: meta.mimeType || (isBatchHandoff ? 'application/zip' : 'image/png')
+      });
       if (meta.toolId && typeof window.openToolWorkspace === 'function') {
         window.openToolWorkspace(meta.toolId);
       }
-      if (typeof window.handleImageFile === 'function') {
+      if (isBatchHandoff) {
+        if (meta.toolId === 'batch' && typeof window.handleBatchFilesSelect === 'function') {
+          await window.handleBatchFilesSelect({ target: { files: [file] } });
+        } else if (meta.toolId === 'batch-convert' && typeof window.handleBatchConvertFilesSelect === 'function') {
+          await window.handleBatchConvertFilesSelect({ target: { files: [file] } });
+        } else if (meta.toolId === 'batch-pdf' && typeof window.handleBatchPdfFilesSelect === 'function') {
+          await window.handleBatchPdfFilesSelect({ target: { files: [file] } });
+        } else if (meta.toolId === 'upscale' && typeof window.handleWebUpscaleZipFile === 'function') {
+          await window.handleWebUpscaleZipFile(file);
+        } else if (typeof window.handleBatchFilesSelect === 'function') {
+          if (typeof window.openToolWorkspace === 'function') window.openToolWorkspace('batch');
+          await window.handleBatchFilesSelect({ target: { files: [file] } });
+        }
+      } else if (typeof window.handleImageFile === 'function') {
         await window.handleImageFile(file);
       }
       if (typeof window.updateHeroPreview === 'function') {
@@ -559,23 +575,24 @@
 
   async function sendHandoff(targetDeviceId) {
     if (!isSyncEnabled() || !isFeatureEnabled('syncHandoff') || !targetDeviceId) return;
-    const eng = window.engine;
-    if (!eng || !eng.activeCanvas || eng.activeCanvas.width === 0) {
-      showSyncToast('Open an image first to send it to another device');
-      return;
-    }
     const code = getSyncCode();
     const syncId = await deriveSyncId(code);
     if (!syncId) return;
 
-    eng.activeCanvas.toBlob(async (blob) => {
+    const sendPayload = async (blob, name, toolId, isBatch, count) => {
       if (!blob) return;
+      if (blob.size > 20 * 1024 * 1024) {
+        showSyncToast('Batch is over 20 MB sync relay limit');
+        return;
+      }
       const imageId = `ho_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const meta = {
         id: imageId,
-        name: eng.filename || 'pixkit-handoff.png',
-        toolId: window.activeTool || 'resize',
-        mimeType: blob.type || 'image/png',
+        name: name || (isBatch ? 'pixkit-batch.zip' : 'pixkit-handoff.png'),
+        toolId: toolId || window.activeTool || 'resize',
+        mimeType: blob.type || (isBatch ? 'application/zip' : 'image/png'),
+        isBatch: Boolean(isBatch),
+        count: count || (isBatch ? 1 : 0),
         deviceLabel: getDeviceLabel(),
       };
       try {
@@ -592,8 +609,25 @@
           body: JSON.stringify({ imageId, ts: Date.now() }),
         });
         const label = cachedDevices[targetDeviceId]?.deviceLabel || 'device';
-        showSyncToast(`Sent to ${label}`);
+        showSyncToast(isBatch ? `Sent batch (${count || ''} files) to ${label}` : `Sent to ${label}`);
       } catch (_) {}
+    };
+
+    if (typeof window.getActiveBatchHandoffPayload === 'function') {
+      const batchPayload = await window.getActiveBatchHandoffPayload();
+      if (batchPayload && batchPayload.blob) {
+        await sendPayload(batchPayload.blob, batchPayload.name, batchPayload.toolId, batchPayload.isBatch, batchPayload.count);
+        return;
+      }
+    }
+
+    const eng = window.engine;
+    if (!eng || !eng.activeCanvas || eng.activeCanvas.width === 0) {
+      showSyncToast('Open an image or batch first to send it to another device');
+      return;
+    }
+    eng.activeCanvas.toBlob((blob) => {
+      sendPayload(blob, eng.filename || 'pixkit-handoff.png', window.activeTool || 'resize', false, 1);
     }, 'image/png');
   }
 
@@ -748,19 +782,34 @@
 
     applyingRemote = true;
     try {
-      const thumbUrl = await makeThumbDataUrl(blob);
+      const isBatch = Boolean(meta.isBatch || meta.category === 'batch' || meta.mimeType === 'application/zip');
+      let thumbUrl = (Array.isArray(meta.previews) && meta.previews[0]) ? meta.previews[0] : (meta.previewUrl || null);
+      let sourceFiles = Array.isArray(meta.sourceFiles) ? meta.sourceFiles : null;
+      if (!thumbUrl && !isBatch) {
+        thumbUrl = await makeThumbDataUrl(blob);
+      } else if (isBatch && !thumbUrl && window.JSZip) {
+        try {
+          const zip = await window.JSZip.loadAsync(blob);
+          const firstKey = Object.keys(zip.files).find((k) => !zip.files[k].dir && /\.(jpe?g|png|webp|avif)$/i.test(k));
+          if (firstKey) {
+            const fb = await zip.files[firstKey].async('blob');
+            thumbUrl = await makeThumbDataUrl(fb);
+          }
+        } catch (_) {}
+      }
       let recents = JSON.parse(localStorage.getItem('pixkit_recent_files') || '[]');
       recents = recents.filter((f) => f.name !== meta.name);
       recents.unshift({
         name: meta.name,
         size: blob.size || meta.size || 0,
-        type: meta.mimeType || blob.type || 'image/png',
+        type: meta.mimeType || blob.type || (isBatch ? 'application/zip' : 'image/png'),
         width: meta.width || 0,
         height: meta.height || 0,
         previewUrl: thumbUrl,
-        category: meta.category || 'edit',
+        category: meta.category || (isBatch ? 'batch' : 'edit'),
         originTool: meta.originTool || 'Synced',
         operation: meta.operation || `Synced from ${meta.deviceLabel || 'another device'}`,
+        sourceFiles: sourceFiles,
         syncedFrom: meta.deviceLabel || 'Linked Device',
         timestamp: meta.timestamp || Date.now(),
       });
@@ -770,14 +819,15 @@
       if (typeof PixKitStorage !== 'undefined' && typeof PixKitStorage.saveRecentFile === 'function') {
         await PixKitStorage.saveRecentFile(meta.name, {
           filename: meta.name,
-          fileType: meta.mimeType || blob.type || 'image/png',
+          fileType: meta.mimeType || blob.type || (isBatch ? 'application/zip' : 'image/png'),
           fileSize: blob.size || meta.size || 0,
           activeBlob: blob,
           width: meta.width || 0,
           height: meta.height || 0,
-          category: meta.category || 'edit',
+          category: meta.category || (isBatch ? 'batch' : 'edit'),
           originTool: meta.originTool || 'Synced',
           operation: meta.operation || `Synced from ${meta.deviceLabel || 'another device'}`,
+          sourceFiles: sourceFiles,
           savedAt: meta.timestamp || Date.now(),
         });
       }
@@ -796,7 +846,9 @@
     if (!isSyncEnabled() || localDevicePaused || applyingRemote || !isFeatureEnabled('syncImages')) return;
     if (!opts || !opts.name || opts.category === 'pdf') return;
     const blob = opts.blob;
-    if (!blob || !blob.type?.startsWith('image/')) return;
+    const isBatch = opts.category === 'batch' || (blob && blob.type === 'application/zip');
+    if (!blob || (!blob.type?.startsWith('image/') && !isBatch)) return;
+    if (blob.size > 20 * 1024 * 1024) return; // Keep safely under 25 MB KV relay limit
 
     const code = getSyncCode();
     const syncId = await deriveSyncId(code);
@@ -814,16 +866,32 @@
     const imageId = `img_${ts}_${Math.random().toString(36).slice(2, 7)}`;
     markSeenId(imageId);
 
+    const srcList = Array.isArray(opts.sourceFiles)
+      ? opts.sourceFiles.map((s) => ({
+          name: s.name || 'image',
+          size: s.size || 0,
+          type: s.type || 'image/png',
+          thumbUrl: s.thumbUrl || null,
+        }))
+      : null;
+    const previews = srcList
+      ? srcList.map((s) => s.thumbUrl).filter(Boolean).slice(0, 4)
+      : (opts.previewUrl ? [opts.previewUrl] : []);
+
     const meta = {
       id: imageId,
       name: opts.name,
-      category: opts.category || 'edit',
+      category: opts.category || (isBatch ? 'batch' : 'edit'),
       originTool: opts.originTool || 'Edit',
       operation: opts.operation || '',
       width: opts.width || 0,
       height: opts.height || 0,
       size: blob.size || 0,
-      mimeType: blob.type || 'image/png',
+      mimeType: blob.type || (isBatch ? 'application/zip' : 'image/png'),
+      isBatch,
+      count: srcList ? srcList.length : (isBatch ? 1 : 0),
+      previews,
+      sourceFiles: srcList,
       timestamp: ts,
       deviceLabel: getDeviceLabel(),
     };
