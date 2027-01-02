@@ -1933,8 +1933,12 @@
           #tool-upscale-view .stage-viewport{flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center;min-height:540px;overflow:hidden;border-radius:var(--radius-lg,16px)}
           #tool-upscale-view .settings-panel{flex:0 0 340px;width:340px;margin-left:24px;transition:margin-left 0.52s cubic-bezier(0.25,0.8,0.25,1)}
           #tool-upscale-view.has-batch-items .settings-panel{margin-left:20px}
-          #web-upscale-options-collapse{overflow:hidden;max-height:360px;opacity:1;transform:translateY(0);transition:max-height 0.32s cubic-bezier(0.16,1,0.3,1),opacity 0.24s ease,transform 0.24s ease}
-          #web-upscale-options-collapse.is-collapsed{max-height:0;opacity:0;transform:translateY(-6px);pointer-events:none;margin:0}
+          #web-upscale-swap-slot{display:grid;align-items:start}
+          #web-upscale-options-collapse{grid-area:1/1;opacity:1;transform:translateY(0);visibility:visible;transition:opacity 0.24s cubic-bezier(0.16,1,0.3,1),transform 0.24s cubic-bezier(0.16,1,0.3,1),visibility 0s linear 0s}
+          #web-upscale-swap-slot.is-processing #web-upscale-options-collapse{opacity:0;transform:translateY(-6px);visibility:hidden;pointer-events:none;transition:opacity 0.2s cubic-bezier(0.16,1,0.3,1),transform 0.2s cubic-bezier(0.16,1,0.3,1),visibility 0s linear 0.2s}
+          #web-upscale-progress-wrap{grid-area:1/1;display:block!important;opacity:0;transform:translateY(8px);visibility:hidden;pointer-events:none;transition:opacity 0.26s cubic-bezier(0.16,1,0.3,1),transform 0.26s cubic-bezier(0.16,1,0.3,1),visibility 0s linear 0.26s}
+          #web-upscale-swap-slot.is-processing #web-upscale-progress-wrap{opacity:1;transform:translateY(0);visibility:visible;pointer-events:auto;transition:opacity 0.28s cubic-bezier(0.16,1,0.3,1) 0.06s,transform 0.28s cubic-bezier(0.16,1,0.3,1) 0.06s,visibility 0s linear 0s}
+          #web-upscale-progress-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
           #web-upscale-folder-save-modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,11,8,0.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity 0.24s cubic-bezier(0.16,1,0.3,1)}
           #web-upscale-folder-save-modal.is-open{opacity:1;pointer-events:auto}
           #web-upscale-folder-save-modal .folder-save-dialog{width:min(720px,96vw);background:var(--white);border:1px solid var(--line-strong);border-radius:20px;padding:22px 24px;box-shadow:0 24px 64px rgba(0,0,0,0.45);transform:translateY(14px) scale(0.95);opacity:0;transition:transform 0.32s cubic-bezier(0.16,1,0.3,1),opacity 0.24s ease}
@@ -2114,40 +2118,42 @@
             </div>
             <div id="web-upscale-info-popover" aria-hidden="true"></div>
 
-            <div id="web-upscale-options-collapse">
-              <h3>Processing Mode</h3>
-              <div class="segmented-control" style="margin-bottom:14px;">
-                <button class="segment-btn web-upscale-backend-btn active" onclick="setWebUpscaleBackend(true, this)">⚡ Fast GPU</button>
-                <button class="segment-btn web-upscale-backend-btn" onclick="setWebUpscaleBackend(false, this)">⚙ Safe CPU</button>
-              </div>
-
-              <h3>Output Format</h3>
-              <div class="segmented-control" style="margin-bottom:10px;">
-                <button class="segment-btn web-upscale-mime-btn active" onclick="setWebUpscaleMime('image/png', this)">PNG</button>
-                <button class="segment-btn web-upscale-mime-btn" onclick="setWebUpscaleMime('image/jpeg', this)">JPEG</button>
-                <button class="segment-btn web-upscale-mime-btn" onclick="setWebUpscaleMime('image/webp', this)">WebP</button>
-              </div>
-
-              <div id="web-upscale-quality-wrap" style="display:none;margin-bottom:14px;">
-                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
-                  <span class="field-label" style="margin:0;">Compression Quality</span>
-                  <strong id="web-upscale-quality-val">95%</strong>
+            <div id="web-upscale-swap-slot">
+              <div id="web-upscale-options-collapse">
+                <h3>Processing Mode</h3>
+                <div class="segmented-control" style="margin-bottom:14px;">
+                  <button class="segment-btn web-upscale-backend-btn active" onclick="setWebUpscaleBackend(true, this)">⚡ Fast GPU</button>
+                  <button class="segment-btn web-upscale-backend-btn" onclick="setWebUpscaleBackend(false, this)">⚙ Safe CPU</button>
                 </div>
-                <input type="range" min="60" max="100" value="95" style="width:100%;accent-color:#88ad1e;" oninput="setWebUpscaleQuality(this.value)">
-              </div>
-            </div>
 
-            <div id="web-upscale-progress-wrap" style="display:none;margin-bottom:14px;padding:10px 12px;border-radius:10px;">
-              <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:6px;">
-                <span id="web-upscale-progress-text">Starting...</span>
-                <span id="web-upscale-progress-pct">0%</span>
+                <h3>Output Format</h3>
+                <div class="segmented-control" style="margin-bottom:10px;">
+                  <button class="segment-btn web-upscale-mime-btn active" onclick="setWebUpscaleMime('image/png', this)">PNG</button>
+                  <button class="segment-btn web-upscale-mime-btn" onclick="setWebUpscaleMime('image/jpeg', this)">JPEG</button>
+                  <button class="segment-btn web-upscale-mime-btn" onclick="setWebUpscaleMime('image/webp', this)">WebP</button>
+                </div>
+
+                <div id="web-upscale-quality-wrap" style="display:none;margin-bottom:14px;">
+                  <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                    <span class="field-label" style="margin:0;">Compression Quality</span>
+                    <strong id="web-upscale-quality-val">95%</strong>
+                  </div>
+                  <input type="range" min="60" max="100" value="95" style="width:100%;accent-color:#88ad1e;" oninput="setWebUpscaleQuality(this.value)">
+                </div>
               </div>
-              <div style="width:100%;height:6px;border-radius:999px;background:rgba(0,0,0,0.14);overflow:hidden;">
-                <div id="web-upscale-progress-bar" style="width:0%;height:100%;background:#98bf27;transition:width 0.15s ease;"></div>
-              </div>
-              <div id="web-upscale-timers-row" style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;margin-top:7px;opacity:0.85;font-variant-numeric:tabular-nums;">
-                <span>Image: <strong id="web-upscale-timer-image">0.0s</strong></span>
-                <span>Total: <strong id="web-upscale-timer-total">0.0s</strong></span>
+
+              <div id="web-upscale-progress-wrap" style="margin-bottom:14px;padding:10px 12px;border-radius:10px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:6px;">
+                  <span id="web-upscale-progress-text">Starting...</span>
+                  <span id="web-upscale-progress-pct">0%</span>
+                </div>
+                <div style="width:100%;height:6px;border-radius:999px;background:rgba(0,0,0,0.14);overflow:hidden;">
+                  <div id="web-upscale-progress-bar" style="width:0%;height:100%;background:#98bf27;transition:width 0.15s ease;"></div>
+                </div>
+                <div id="web-upscale-timers-row" style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;margin-top:7px;opacity:0.85;font-variant-numeric:tabular-nums;">
+                  <span>Image: <strong id="web-upscale-timer-image">0.0s</strong></span>
+                  <span>Total: <strong id="web-upscale-timer-total">0.0s</strong></span>
+                </div>
               </div>
             </div>
 
@@ -7294,7 +7300,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script src="js/pixkit-sync.js?v=1.9"></script>
   <script src="js/upscaler-onnx.js?v=1.1"></script>
-  <script src="js/upscaler-ui.js?v=1.4"></script>
+  <script src="js/upscaler-ui.js?v=1.5"></script>
   <script src="js/video-upscaler.js?v=1.0"></script>
   <script src="js/support.js?v=8.19"></script>
   <script src="js/bug-report.js?v=1.1"></script>

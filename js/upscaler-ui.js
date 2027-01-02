@@ -284,6 +284,8 @@
     if (dlBtn) dlBtn.style.display = 'none';
     if (applyBtn) applyBtn.style.display = 'none';
     if (hudSaveBtn) hudSaveBtn.style.display = 'none';
+    const swapSlot = document.getElementById('web-upscale-swap-slot');
+    if (swapSlot) swapSlot.classList.remove('is-processing');
   }
 
   let loadSeq = 0;
@@ -583,8 +585,8 @@
     folderFileHandles = [];
     folderName = '';
     batchOutputItems = [];
-    const optsCollapse = document.getElementById('web-upscale-options-collapse');
-    if (optsCollapse) optsCollapse.classList.remove('is-collapsed');
+    const swapSlot = document.getElementById('web-upscale-swap-slot');
+    if (swapSlot) swapSlot.classList.remove('is-processing');
     if (typeof window.closeWebUpscaleSaveModal === 'function') window.closeWebUpscaleSaveModal();
     sourceImage = null;
     sourceName = 'image.png';
@@ -596,7 +598,6 @@
     const beforeImg = document.getElementById('web-upscale-before-img');
     const nameEl = document.getElementById('web-upscale-file-name');
     const statEl = document.getElementById('web-upscale-stat');
-    const progWrap = document.getElementById('web-upscale-progress-wrap');
     const fileInput = document.getElementById('web-upscale-file-input');
     if (view) view.classList.remove('has-image');
     if (emptyState) emptyState.style.display = 'flex';
@@ -604,7 +605,6 @@
     if (beforeImg) beforeImg.removeAttribute('src');
     if (nameEl) nameEl.textContent = 'No image selected';
     if (statEl) statEl.textContent = 'Ready for 2× / 3× / 4× super-resolution';
-    if (progWrap) progWrap.style.display = 'none';
     if (fileInput) fileInput.value = '';
     updateEstDims();
     clearSessionState();
@@ -842,11 +842,13 @@
     updateTimers();
     const timerInterval = setInterval(updateTimers, 100);
 
-    if (runBtn) runBtn.disabled = true;
-    if (cancelBtn) cancelBtn.style.display = 'block';
-    const optsCollapse = document.getElementById('web-upscale-options-collapse');
-    if (optsCollapse) optsCollapse.classList.add('is-collapsed');
-    if (progWrap) progWrap.style.display = 'block';
+    if (runBtn) runBtn.style.display = 'none';
+    if (cancelBtn) {
+      cancelBtn.style.display = 'block';
+      cancelBtn.style.marginTop = '0';
+    }
+    const swapSlot = document.getElementById('web-upscale-swap-slot');
+    if (swapSlot) swapSlot.classList.add('is-processing');
     if (progBar) progBar.style.width = '2%';
     if (progPct) progPct.textContent = '2%';
     if (progText) progText.textContent = 'Loading ONNX Runtime & model...';
@@ -1011,7 +1013,10 @@
       clearInterval(timerInterval);
       updateTimers();
       isRunning = false;
-      if (runBtn) runBtn.disabled = false;
+      if (runBtn) {
+        runBtn.disabled = false;
+        runBtn.style.display = 'block';
+      }
       if (cancelBtn) cancelBtn.style.display = 'none';
     }
   };
