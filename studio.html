@@ -1933,10 +1933,10 @@
           #tool-upscale-view .stage-viewport{flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center;min-height:540px;overflow:hidden;border-radius:var(--radius-lg,16px)}
           #tool-upscale-view .settings-panel{flex:0 0 340px;width:340px;margin-left:24px;transition:margin-left 0.52s cubic-bezier(0.25,0.8,0.25,1)}
           #tool-upscale-view.has-batch-items .settings-panel{margin-left:20px}
-          #web-upscale-swap-slot{display:grid;align-items:start}
-          #web-upscale-options-collapse{grid-area:1/1;opacity:1;transform:translateY(0);visibility:visible;transition:opacity 0.24s cubic-bezier(0.16,1,0.3,1),transform 0.24s cubic-bezier(0.16,1,0.3,1),visibility 0s linear 0s}
+          #web-upscale-swap-slot{display:grid;align-items:stretch}
+          #web-upscale-options-collapse{grid-area:1/1;align-self:start;opacity:1;transform:translateY(0);visibility:visible;transition:opacity 0.24s cubic-bezier(0.16,1,0.3,1),transform 0.24s cubic-bezier(0.16,1,0.3,1),visibility 0s linear 0s}
           #web-upscale-swap-slot.is-processing #web-upscale-options-collapse{opacity:0;transform:translateY(-6px);visibility:hidden;pointer-events:none;transition:opacity 0.2s cubic-bezier(0.16,1,0.3,1),transform 0.2s cubic-bezier(0.16,1,0.3,1),visibility 0s linear 0.2s}
-          #web-upscale-progress-wrap{grid-area:1/1;display:block!important;opacity:0;transform:translateY(8px);visibility:hidden;pointer-events:none;transition:opacity 0.26s cubic-bezier(0.16,1,0.3,1),transform 0.26s cubic-bezier(0.16,1,0.3,1),visibility 0s linear 0.26s}
+          #web-upscale-progress-wrap{grid-area:1/1;align-self:end;display:block!important;opacity:0;transform:translateY(8px);visibility:hidden;pointer-events:none;transition:opacity 0.26s cubic-bezier(0.16,1,0.3,1),transform 0.26s cubic-bezier(0.16,1,0.3,1),visibility 0s linear 0.26s}
           #web-upscale-swap-slot.is-processing #web-upscale-progress-wrap{opacity:1;transform:translateY(0);visibility:visible;pointer-events:auto;transition:opacity 0.28s cubic-bezier(0.16,1,0.3,1) 0.06s,transform 0.28s cubic-bezier(0.16,1,0.3,1) 0.06s,visibility 0s linear 0s}
           #web-upscale-progress-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
           #web-upscale-folder-save-modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,11,8,0.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity 0.24s cubic-bezier(0.16,1,0.3,1)}
