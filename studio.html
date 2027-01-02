@@ -5092,15 +5092,19 @@
                 <p style="margin: 0 0 22px 0; font-size: 13.5px; color: var(--muted); max-width: 460px;">
                   JPG, PNG, WEBP, AVIF, HEIC, SVG, or ZIP archives. Convert everything in one private client-side batch.
                 </p>
-                <div class="batch-dropzone-actions" onclick="event.stopPropagation()">
+                <div class="batch-dropzone-actions" onclick="event.stopPropagation()" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
                   <button type="button" class="btn-primary" onclick="document.getElementById('batch-conv-files-input').click()">
                     <span>📁 Select Files or ZIP</span>
+                  </button>
+                  <button type="button" class="btn-secondary" style="border:1px solid var(--line-strong);background:var(--soft);color:var(--ink);" onclick="selectBatchConvFolder()">
+                    <span>📂 Select Folder</span>
                   </button>
                   <button type="button" class="btn-secondary" onclick="loadSampleBatchConvertImages()">
                     <span>⚡ Load 5 Sample Files</span>
                   </button>
                 </div>
                 <input type="file" id="batch-conv-files-input" multiple accept="image/*,.svg,.heic,.heif,.zip,application/zip" style="display:none;" onchange="handleBatchConvertFilesSelect(event)">
+                <input type="file" id="batch-conv-folder-input" webkitdirectory directory multiple style="display:none;" onchange="handleBatchConvFolderInput(this)">
               </div>
 
               <!-- Active Batch Convert Canvas Wrapper -->
@@ -6592,15 +6596,19 @@
                 <p style="margin: 0 0 22px 0; font-size: 13.5px; color: var(--muted); max-width: 460px;">
                   Compress, watermark, or export pages as images across dozens of PDFs 100% privately in your browser.
                 </p>
-                <div class="batch-dropzone-actions" onclick="event.stopPropagation()">
+                <div class="batch-dropzone-actions" onclick="event.stopPropagation()" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
                   <button type="button" class="btn-primary" onclick="document.getElementById('batch-pdf-files-input').click()">
                     <span>📁 Select PDFs or ZIP</span>
+                  </button>
+                  <button type="button" class="btn-secondary" style="border:1px solid var(--line-strong);background:var(--soft);color:var(--ink);" onclick="selectBatchPdfFolder()">
+                    <span>📂 Select Folder</span>
                   </button>
                   <button type="button" class="btn-secondary" onclick="loadSampleBatchPdf()">
                     <span>⚡ Load Sample PDFs</span>
                   </button>
                 </div>
                 <input type="file" id="batch-pdf-files-input" multiple accept=".pdf,application/pdf,.zip,application/zip" style="display:none;" onchange="handleBatchPdfFilesSelect(event)">
+                <input type="file" id="batch-pdf-folder-input" webkitdirectory directory multiple style="display:none;" onchange="handleBatchPdfFolderInput(this)">
               </div>
 
               <!-- Active Batch PDF Canvas Wrapper -->
@@ -7354,7 +7362,7 @@
   <script src="js/pixkit-i18n.js?v=20261210_3"></script>
   <script src="js/pixkit-remote.js?v=2.0"></script>
   <script src="js/engine.js?v=2.6"></script>
-  <script src="js/app.js?v=8.61"></script>
+  <script src="js/app.js?v=8.62"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script src="js/pixkit-sync.js?v=1.9"></script>
   <script src="js/upscaler-onnx.js?v=1.1"></script>
