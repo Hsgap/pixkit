@@ -579,6 +579,12 @@
     batchFiles = [];
     batchStatuses = {};
     activeBatchIndex = 0;
+    folderDirHandle = null;
+    folderFileHandles = [];
+    folderName = '';
+    batchOutputItems = [];
+    const saveCard = document.getElementById('web-upscale-folder-save-card');
+    if (saveCard) saveCard.style.display = 'none';
     sourceImage = null;
     sourceName = 'image.png';
     resetResultUI();
@@ -719,6 +725,10 @@
       ? Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'))
       : [];
     if (!files.length) return;
+    folderDirHandle = null;
+    folderFileHandles = [];
+    folderName = '';
+    batchOutputItems = [];
     batchFiles = files.length > 1 ? files : [];
     activeBatchIndex = 0;
     batchStatuses = {};
@@ -732,6 +742,10 @@
   window.handleWebUpscaleFile = function (input) {
     const files = input && input.files ? Array.from(input.files) : [];
     if (!files.length) return;
+    folderDirHandle = null;
+    folderFileHandles = [];
+    folderName = '';
+    batchOutputItems = [];
     batchFiles = files.length > 1 ? files : [];
     activeBatchIndex = 0;
     batchStatuses = {};
@@ -887,6 +901,7 @@
             await new Promise((r) => setTimeout(r, 35));
           }
         }
+        batchOutputItems = batchRecentSrcs.slice();
         batchZipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
         upscaledCanvas = lastRes.canvas;
         const elapsed = ((performance.now() - startMs) / 1000).toFixed(1);
@@ -998,7 +1013,180 @@
     }
   };
 
-  window.downloadWebUpscaled = function () {
+  let folderDirHandle = null;
+  let folderFileHandles = [];
+  let folderName = '';
+  let batchOutputItems = [];
+
+  function isSupportedImageName(name) {
+    return /\.(png|jpe?g|webp|avif|bmp)$/i.test(name || '');
+  }
+
+  function loadFolderEntries(files, dirHandle, handles, dirName) {
+    if (!files.length) {
+      if (window.showToast) window.showToast('No supported images found in that folder.');
+      return;
+    }
+    folderDirHandle = dirHandle || null;
+    folderFileHandles = handles || [];
+    folderName = dirName || (dirHandle && dirHandle.name) || 'PixKit_Upscaled';
+    batchOutputItems = [];
+    batchFiles = files.length > 1 ? files : [];
+    activeBatchIndex = 0;
+    batchStatuses = {};
+    updateBatchUI();
+    const f = files[0];
+    if (!f._previewUrl) f._previewUrl = URL.createObjectURL(f);
+    loadImageIntoStage(f._previewUrl, f.name);
+    const nameInput = document.getElementById('web-upscale-separate-folder-name');
+    if (nameInput) nameInput.value = `${folderName}_upscaled`;
+    saveSessionState();
+    if (window.showToast) window.showToast(`Loaded ${files.length} image(s) from "${folderName}"`);
+  }
+
+  window.selectWebUpscaleFolder = async function () {
+    if (typeof window.showDirectoryPicker === 'function') {
+      try {
+        const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        const files = [];
+        const handles = [];
+        for await (const entry of dirHandle.values()) {
+          if (entry.kind === 'file' && isSupportedImageName(entry.name)) {
+            const file = await entry.getFile();
+            files.push(file);
+            handles.push(entry);
+          }
+        }
+        loadFolderEntries(files, dirHandle, handles, dirHandle.name);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const fallback = document.getElementById('web-upscale-folder-input');
+    if (fallback) fallback.click();
+  };
+
+  window.handleWebUpscaleFolderInput = function (input) {
+    const raw = input && input.files ? Array.from(input.files) : [];
+    const files = raw.filter(f => isSupportedImageName(f.name) || (f.type && f.type.startsWith('image/')));
+    const rel = files[0] && files[0].webkitRelativePath ? files[0].webkitRelativePath.split('/')[0] : 'PixKit_Upscaled';
+    loadFolderEntries(files, null, [], rel);
+    if (input) input.value = '';
+  };
+
+  async function collectSingleOutputItem() {
+    if (batchOutputItems.length) return batchOutputItems;
+    if (!upscaledCanvas) return [];
+    const ext = selectedMime === 'image/jpeg' ? 'jpg' : (selectedMime === 'image/webp' ? 'webp' : 'png');
+    const outName = sourceName.replace(/\.[^.]+$/, '') + `_${selectedScale}x.${ext}`;
+    const blob = await new Promise((r) => upscaledCanvas.toBlob(r, selectedMime, selectedQuality));
+    return blob ? [{ name: outName, origName: sourceName, upscaledBlob: blob }] : [];
+  }
+
+  async function writeItemsToDirectory(targetDir, items, useOriginalName) {
+    let written = 0;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (!it || !it.upscaledBlob) continue;
+      const targetName = useOriginalName ? (it.origName || it.name) : it.name;
+      const fh = await targetDir.getFileHandle(targetName, { create: true });
+      const writable = await fh.createWritable();
+      await writable.write(it.upscaledBlob);
+      await writable.close();
+      written++;
+    }
+    return written;
+  }
+
+  window.toggleWebUpscaleSeparateBox = function () {
+    const box = document.getElementById('web-upscale-separate-folder-box');
+    if (!box) return;
+    box.style.display = box.style.display === 'flex' ? 'none' : 'flex';
+  };
+
+  window.saveWebUpscaleSeparateFolder = async function () {
+    const items = await collectSingleOutputItem();
+    if (!items.length) return;
+    const rawName = (document.getElementById('web-upscale-separate-folder-name')?.value || '').trim();
+    const targetName = (rawName || `${folderName || 'PixKit'}_upscaled`).replace(/[\\/:"*?<>|]/g, '_');
+    try {
+      if (typeof window.showDirectoryPicker !== 'function') {
+        window.downloadWebUpscaleZipFallback();
+        return;
+      }
+      const parentDir = await window.showDirectoryPicker({ mode: 'readwrite' });
+      const subDir = await parentDir.getDirectoryHandle(targetName, { create: true });
+      const count = await writeItemsToDirectory(subDir, items, false);
+      const card = document.getElementById('web-upscale-folder-save-card');
+      if (card) card.style.display = 'none';
+      if (window.showToast) window.showToast(`✓ Saved ${count} image(s) to "${targetName}"`);
+      if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
+        window.PixKitRemote.trackToolCompletion('upscale');
+      }
+    } catch (err) {
+      if (err && err.name !== 'AbortError' && window.showToast) {
+        window.showToast('Could not save folder: ' + (err.message || err));
+      }
+    }
+  };
+
+  window.saveWebUpscaleExistingFolder = async function () {
+    const items = await collectSingleOutputItem();
+    if (!items.length) return;
+    try {
+      const targetDir = folderDirHandle || (typeof window.showDirectoryPicker === 'function' ? await window.showDirectoryPicker({ mode: 'readwrite' }) : null);
+      if (!targetDir) {
+        window.downloadWebUpscaleZipFallback();
+        return;
+      }
+      const count = await writeItemsToDirectory(targetDir, items, false);
+      const card = document.getElementById('web-upscale-folder-save-card');
+      if (card) card.style.display = 'none';
+      if (window.showToast) window.showToast(`✓ Saved ${count} upscaled image(s) into "${targetDir.name}"`);
+      if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
+        window.PixKitRemote.trackToolCompletion('upscale');
+      }
+    } catch (err) {
+      if (err && err.name !== 'AbortError' && window.showToast) {
+        window.showToast('Could not write to folder: ' + (err.message || err));
+      }
+    }
+  };
+
+  window.replaceWebUpscaleOriginals = async function () {
+    const items = await collectSingleOutputItem();
+    if (!items.length) return;
+    if (!confirm(`Replace ${items.length} original image(s) in "${folderName || 'selected folder'}" with the upscaled versions?`)) return;
+    try {
+      if (folderFileHandles.length === items.length) {
+        for (let i = 0; i < items.length; i++) {
+          const writable = await folderFileHandles[i].createWritable();
+          await writable.write(items[i].upscaledBlob);
+          await writable.close();
+        }
+      } else {
+        const targetDir = folderDirHandle || (typeof window.showDirectoryPicker === 'function' ? await window.showDirectoryPicker({ mode: 'readwrite' }) : null);
+        if (!targetDir) {
+          window.downloadWebUpscaleZipFallback();
+          return;
+        }
+        await writeItemsToDirectory(targetDir, items, true);
+      }
+      const card = document.getElementById('web-upscale-folder-save-card');
+      if (card) card.style.display = 'none';
+      if (window.showToast) window.showToast(`✓ Replaced ${items.length} original image(s)`);
+      if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
+        window.PixKitRemote.trackToolCompletion('upscale');
+      }
+    } catch (err) {
+      if (err && err.name !== 'AbortError' && window.showToast) {
+        window.showToast('Could not replace originals: ' + (err.message || err));
+      }
+    }
+  };
+
+  window.downloadWebUpscaleZipFallback = function () {
     if (batchZipBlob) {
       const url = URL.createObjectURL(batchZipBlob);
       const a = document.createElement('a');
@@ -1026,6 +1214,17 @@
         window.PixKitRemote.trackToolCompletion('upscale');
       }
     }, selectedMime, selectedQuality);
+  };
+
+  window.downloadWebUpscaled = function () {
+    if (folderDirHandle || folderName) {
+      const card = document.getElementById('web-upscale-folder-save-card');
+      if (card) {
+        card.style.display = card.style.display === 'flex' ? 'none' : 'flex';
+        return;
+      }
+    }
+    window.downloadWebUpscaleZipFallback();
   };
 
   window.applyWebUpscaledToStudio = function () {

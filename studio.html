@@ -1986,6 +1986,7 @@
                 <label class="batch-nav-glass-btn" id="web-upscale-replace-pill" style="cursor:pointer;margin-left:2px;">
                   <span>Replace</span>
                   <input id="web-upscale-file-input" type="file" accept="image/*" multiple hidden onchange="handleWebUpscaleFile(this)">
+                  <input id="web-upscale-folder-input" type="file" webkitdirectory multiple hidden onchange="handleWebUpscaleFolderInput(this)">
                 </label>
               </div>
 
@@ -1995,9 +1996,12 @@
                 <p style="margin:0 0 22px 0;font-size:13.5px;color:var(--muted);max-width:460px;">
                   JPG, PNG, WEBP, or AVIF — single photo or batch queue. 100% private, client-side WebGPU AI upscaling.
                 </p>
-                <div class="batch-dropzone-actions" onclick="event.stopPropagation()">
-                  <button type="button" class="btn-primary" style="width:auto;min-width:220px;padding:12px 24px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;" onclick="document.getElementById('web-upscale-file-input').click()">
+                <div class="batch-dropzone-actions" onclick="event.stopPropagation()" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
+                  <button type="button" class="btn-primary" style="width:auto;min-width:190px;padding:12px 22px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;" onclick="document.getElementById('web-upscale-file-input').click()">
                     <span>📁 Select Photo(s)</span>
+                  </button>
+                  <button type="button" class="btn-secondary" style="width:auto;min-width:180px;padding:12px 22px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border-radius:14px;font-weight:700;" onclick="selectWebUpscaleFolder()">
+                    <span>📂 Select Folder</span>
                   </button>
                 </div>
               </div>
@@ -2133,6 +2137,24 @@
             <button id="web-upscale-run-btn" class="btn-primary" onclick="runWebUpscale()">✦ Upscale Image</button>
             <button id="web-upscale-cancel-btn" class="btn-secondary" style="display:none;margin-top:8px;width:100%;" onclick="cancelWebUpscale()">Cancel Upscaling</button>
             <button id="web-upscale-download-btn" class="btn-primary" style="display:none;margin-top:8px;" onclick="downloadWebUpscaled()">↓ Download Upscaled File</button>
+            <div id="web-upscale-folder-save-card" style="display:none;margin-top:10px;padding:12px;border-radius:12px;border:1px solid var(--line-strong);background:var(--soft);flex-direction:column;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong style="font-size:12.5px;color:var(--ink);">Save Folder Output</strong>
+                <button type="button" onclick="document.getElementById('web-upscale-folder-save-card').style.display='none'" style="border:0;background:none;color:var(--muted);cursor:pointer;font-size:15px;line-height:1;">×</button>
+              </div>
+              <button type="button" class="btn-secondary" style="width:100%;text-align:left;padding:9px 12px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;" onclick="toggleWebUpscaleSeparateBox()">
+                <span>1. Save in Separate Folder</span>
+                <span style="color:var(--muted);">▾</span>
+              </button>
+              <div id="web-upscale-separate-folder-box" style="display:none;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--white);flex-direction:column;gap:8px;">
+                <label style="font-size:11px;font-weight:700;color:var(--muted);">Folder Name</label>
+                <input id="web-upscale-separate-folder-name" type="text" class="bug-input" placeholder="PixKit_Upscaled" style="width:100%;padding:8px 10px;font-size:12.5px;">
+                <button type="button" class="btn-primary" style="padding:8px 12px;font-size:12px;" onclick="saveWebUpscaleSeparateFolder()">Save to Folder</button>
+              </div>
+              <button type="button" class="btn-secondary" style="width:100%;text-align:left;padding:9px 12px;font-size:12px;font-weight:700;" onclick="saveWebUpscaleExistingFolder()">2. Save in Existing Folder</button>
+              <button type="button" class="btn-secondary" style="width:100%;text-align:left;padding:9px 12px;font-size:12px;font-weight:700;color:#EF4444;border-color:rgba(239,68,68,0.3);" onclick="replaceWebUpscaleOriginals()">3. Replace Original Images</button>
+              <button type="button" onclick="downloadWebUpscaleZipFallback()" style="border:0;background:none;color:var(--muted);font-size:11px;cursor:pointer;text-decoration:underline;align-self:flex-start;padding:2px 0;">Download ZIP instead</button>
+            </div>
             <button id="web-upscale-apply-btn" class="btn-secondary" style="display:none;margin-top:8px;width:100%;" onclick="applyWebUpscaledToStudio()">✓ Apply &amp; Keep in Studio</button>
           </aside>
         </div>
