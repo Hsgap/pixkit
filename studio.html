@@ -1939,10 +1939,10 @@
           #web-upscale-progress-wrap{grid-area:1/1;align-self:end;display:block!important;opacity:0;transform:translateY(8px);visibility:hidden;pointer-events:none;transition:opacity 0.26s cubic-bezier(0.16,1,0.3,1),transform 0.26s cubic-bezier(0.16,1,0.3,1),visibility 0s linear 0.26s}
           #web-upscale-swap-slot.is-processing #web-upscale-progress-wrap{opacity:1;transform:translateY(0);visibility:visible;pointer-events:auto;transition:opacity 0.28s cubic-bezier(0.16,1,0.3,1) 0.06s,transform 0.28s cubic-bezier(0.16,1,0.3,1) 0.06s,visibility 0s linear 0s}
           #web-upscale-progress-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
-          #web-upscale-folder-save-modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,11,8,0.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity 0.24s cubic-bezier(0.16,1,0.3,1)}
-          #web-upscale-folder-save-modal.is-open{opacity:1;pointer-events:auto}
-          #web-upscale-folder-save-modal .folder-save-dialog{width:min(720px,96vw);background:var(--white);border:1px solid var(--line-strong);border-radius:20px;padding:22px 24px;box-shadow:0 24px 64px rgba(0,0,0,0.45);transform:translateY(14px) scale(0.95);opacity:0;transition:transform 0.32s cubic-bezier(0.16,1,0.3,1),opacity 0.24s ease}
-          #web-upscale-folder-save-modal.is-open .folder-save-dialog{transform:translateY(0) scale(1);opacity:1}
+          #web-upscale-folder-save-modal,#batch-folder-save-modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,11,8,0.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity 0.24s cubic-bezier(0.16,1,0.3,1)}
+          #web-upscale-folder-save-modal.is-open,#batch-folder-save-modal.is-open{opacity:1;pointer-events:auto}
+          #web-upscale-folder-save-modal .folder-save-dialog,#batch-folder-save-modal .folder-save-dialog{width:min(720px,96vw);background:var(--white);border:1px solid var(--line-strong);border-radius:20px;padding:22px 24px;box-shadow:0 24px 64px rgba(0,0,0,0.45);transform:translateY(14px) scale(0.95);opacity:0;transition:transform 0.32s cubic-bezier(0.16,1,0.3,1),opacity 0.24s ease}
+          #web-upscale-folder-save-modal.is-open .folder-save-dialog,#batch-folder-save-modal.is-open .folder-save-dialog{transform:translateY(0) scale(1);opacity:1}
           .folder-save-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
           @media(max-width:680px){.folder-save-grid{grid-template-columns:1fr}}
           .folder-save-option-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:15px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);text-align:left;cursor:pointer;transition:transform 0.18s cubic-bezier(0.16,1,0.3,1),border-color 0.18s,background 0.18s}
@@ -1952,8 +1952,8 @@
           .folder-save-option-icon{width:34px;height:34px;border-radius:10px;background:var(--white);border:1px solid var(--line);display:grid;place-items:center;font-size:16px}
           .folder-save-option-card strong{font-size:13.5px;font-weight:700;line-height:1.25}
           .folder-save-option-card small{font-size:11.5px;color:var(--muted);line-height:1.35}
-          #web-upscale-separate-folder-box{overflow:hidden;max-height:0;opacity:0;margin-top:0;padding:0 14px;border-radius:14px;border:0 solid var(--line);background:var(--soft);display:flex;flex-direction:column;gap:10px;transition:max-height 0.3s cubic-bezier(0.16,1,0.3,1),opacity 0.24s ease,margin-top 0.24s ease,padding 0.24s ease}
-          #web-upscale-separate-folder-box.is-open{max-height:260px;opacity:1;margin-top:14px;padding:14px;border:1px solid var(--line)}
+          #web-upscale-separate-folder-box,#batch-separate-folder-box{overflow:hidden;max-height:0;opacity:0;margin-top:0;padding:0 14px;border-radius:14px;border:0 solid var(--line);background:var(--soft);display:flex;flex-direction:column;gap:10px;transition:max-height 0.3s cubic-bezier(0.16,1,0.3,1),opacity 0.24s ease,margin-top 0.24s ease,padding 0.24s ease}
+          #web-upscale-separate-folder-box.is-open,#batch-separate-folder-box.is-open{max-height:260px;opacity:1;margin-top:14px;padding:14px;border:1px solid var(--line)}
           #tool-upscale-view .batch-middle-queue-panel{flex:0 0 0px;width:0;max-width:0;min-width:0;margin:0;padding:0;border-width:0;opacity:0;overflow:hidden;pointer-events:none;display:flex;flex-direction:column;transform:translateY(18px) scale(0.97);transition:flex-basis 0.52s cubic-bezier(0.25,0.8,0.25,1),width 0.52s cubic-bezier(0.25,0.8,0.25,1),max-width 0.52s cubic-bezier(0.25,0.8,0.25,1),margin-left 0.52s cubic-bezier(0.25,0.8,0.25,1),padding 0.52s cubic-bezier(0.25,0.8,0.25,1),border-width 0.52s cubic-bezier(0.25,0.8,0.25,1),opacity 0.52s cubic-bezier(0.25,0.8,0.25,1),transform 0.52s cubic-bezier(0.25,0.8,0.25,1)}
           #tool-upscale-view.has-batch-items .batch-middle-queue-panel{flex:0 0 286px;width:286px;max-width:286px;margin-left:20px;margin-top:0;padding:12px 12px 14px;border-width:1px;opacity:1;pointer-events:auto;transform:translateY(0) scale(1);align-self:stretch}
           @media(max-width:1100px){#tool-upscale-view .workspace-layout{flex-direction:column}#tool-upscale-view .settings-panel{width:100%;flex:none;margin-left:0;margin-top:16px}#tool-upscale-view.has-batch-items .batch-middle-queue-panel{width:100%;max-width:100%;flex:none;margin-left:0;margin-top:16px}}
@@ -3253,15 +3253,19 @@
                 <p style="margin: 0 0 22px 0; font-size: 13.5px; color: var(--muted); max-width: 460px;">
                   JPG, PNG, WEBP, AVIF, HEIC, or ZIP archives up to 100+ images. 100% private, client-side batch processing.
                 </p>
-                <div class="batch-dropzone-actions" onclick="event.stopPropagation()">
+                <div class="batch-dropzone-actions" onclick="event.stopPropagation()" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
                   <button type="button" class="btn-primary" onclick="triggerBatchUpload()">
                     <span>📁 Select Photos or ZIP</span>
+                  </button>
+                  <button type="button" class="btn-secondary" style="border:1px solid var(--line-strong);background:var(--soft);color:var(--ink);" onclick="selectBatchFolder()">
+                    <span>📂 Select Folder</span>
                   </button>
                   <button type="button" class="btn-secondary" onclick="loadSampleBatchImages()">
                     <span>⚡ Load 5 Sample Photos</span>
                   </button>
                 </div>
                 <input type="file" id="batch-files-input" multiple accept="image/*,.zip,application/zip" style="display:none;" onchange="handleBatchFilesSelect(event)">
+                <input type="file" id="batch-folder-input" webkitdirectory directory multiple style="display:none;" onchange="handleBatchFolderInput(this)">
               </div>
 
               <!-- Active Batch Canvas Wrapper -->
@@ -3882,6 +3886,58 @@
 
             </div>
           </aside>
+        </div>
+
+        <!-- Centered Batch Folder Save Options Popup Modal (3 Parallel Cards) -->
+        <div id="batch-folder-save-modal" role="dialog" aria-modal="true" aria-labelledby="batch-folder-save-modal-title" onclick="if(event.target===this) closeBatchFolderSaveModal()">
+          <div class="folder-save-dialog">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+              <div>
+                <h3 id="batch-folder-save-modal-title" style="margin:0;font-size:17px;font-weight:800;color:var(--ink);">Save Processed Folder</h3>
+                <p style="margin:3px 0 0;font-size:12.5px;color:var(--muted);">Choose how you want to save your processed batch images.</p>
+              </div>
+              <button type="button" onclick="closeBatchFolderSaveModal()" aria-label="Close" style="width:30px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;font-size:16px;display:grid;place-items:center;">×</button>
+            </div>
+
+            <div class="folder-save-grid">
+              <button type="button" class="folder-save-option-card" id="batch-opt-separate" onclick="toggleBatchSeparateBox()">
+                <span class="folder-save-option-icon">📁</span>
+                <strong>1. Save in Separate Folder</strong>
+                <small>Create a new folder with a custom name &amp; location.</small>
+              </button>
+              <button type="button" class="folder-save-option-card" onclick="saveBatchExistingFolder()">
+                <span class="folder-save-option-icon">📂</span>
+                <strong>2. Save in Existing Folder</strong>
+                <small>Write processed images directly into the input folder.</small>
+              </button>
+              <button type="button" class="folder-save-option-card danger" onclick="replaceBatchOriginals()">
+                <span class="folder-save-option-icon">⚠️</span>
+                <strong>3. Replace Current Images</strong>
+                <small>Overwrite original photos in place with processed files.</small>
+              </button>
+            </div>
+
+            <div id="batch-separate-folder-box">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div>
+                  <label class="field-label" style="font-size:11px;margin-bottom:4px;display:block;">Folder Name</label>
+                  <input type="text" id="batch-separate-folder-name" placeholder="PixKit_Batch_processed" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line-strong);background:var(--white);color:var(--ink);font-size:12.5px;">
+                </div>
+                <div>
+                  <label class="field-label" style="font-size:11px;margin-bottom:4px;display:block;">Save Location</label>
+                  <select id="batch-separate-location" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line-strong);background:var(--white);color:var(--ink);font-size:12.5px;">
+                    <option value="default">Default (Inside Input Folder)</option>
+                    <option value="custom">Choose Custom Location...</option>
+                  </select>
+                </div>
+              </div>
+              <button type="button" class="btn-primary" style="width:100%;padding:9px 12px;font-size:12.5px;" onclick="saveBatchSeparateFolder()">✓ Save to Folder</button>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;margin-top:14px;">
+              <button type="button" onclick="downloadBatchZipFromModal()" style="background:none;border:0;padding:0;font-size:12px;color:var(--muted);text-decoration:underline;cursor:pointer;">Download ZIP instead</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -5318,6 +5374,7 @@
             </div>
           </aside>
         </div>
+
       </section>
 
       <!-- ============================================================== -->
@@ -6745,6 +6802,7 @@
             </div>
           </aside>
         </div>
+
       </section>
 
 
@@ -7296,7 +7354,7 @@
   <script src="js/pixkit-i18n.js?v=20261210_3"></script>
   <script src="js/pixkit-remote.js?v=2.0"></script>
   <script src="js/engine.js?v=2.6"></script>
-  <script src="js/app.js?v=8.60"></script>
+  <script src="js/app.js?v=8.61"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script src="js/pixkit-sync.js?v=1.9"></script>
   <script src="js/upscaler-onnx.js?v=1.1"></script>

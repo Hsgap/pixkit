@@ -7020,6 +7020,65 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   window.triggerBatchUpload = triggerBatchUpload;
 
+  let batchFolderDirHandle = null;
+  let batchFolderFileHandles = [];
+  let batchFolderName = '';
+  let batchLastProcessedItems = [];
+  let batchLastZipBlob = null;
+
+  function isSupportedBatchImageName(name) {
+    return /\.(jpe?g|png|webp|gif|bmp|svg|avif|heic)$/i.test(name || '');
+  }
+
+  window.selectBatchFolder = async function () {
+    if (typeof window.showDirectoryPicker === 'function') {
+      try {
+        const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        const files = [];
+        const handles = [];
+        for await (const entry of dirHandle.values()) {
+          if (entry.kind === 'file' && isSupportedBatchImageName(entry.name)) {
+            const file = await entry.getFile();
+            files.push(file);
+            handles.push(entry);
+          }
+        }
+        if (!files.length) {
+          showToast('No supported images found in that folder.');
+          return;
+        }
+        batchFolderDirHandle = dirHandle;
+        batchFolderFileHandles = handles;
+        batchFolderName = dirHandle.name || 'PixKit_Batch';
+        const nameInput = document.getElementById('batch-separate-folder-name');
+        if (nameInput) nameInput.value = `${batchFolderName}_processed`;
+        await processBatchInputFiles(files);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const fallback = document.getElementById('batch-folder-input');
+    if (fallback) fallback.click();
+  };
+
+  window.handleBatchFolderInput = async function (input) {
+    const raw = input && input.files ? Array.from(input.files) : [];
+    const files = raw.filter(f => isSupportedBatchImageName(f.name) || (f.type && f.type.startsWith('image/')));
+    if (input) input.value = '';
+    if (!files.length) {
+      showToast('No supported images found in that folder.');
+      return;
+    }
+    const rel = files[0] && files[0].webkitRelativePath ? files[0].webkitRelativePath.split('/')[0] : 'PixKit_Batch';
+    batchFolderDirHandle = null;
+    batchFolderFileHandles = [];
+    batchFolderName = rel;
+    const nameInput = document.getElementById('batch-separate-folder-name');
+    if (nameInput) nameInput.value = `${batchFolderName}_processed`;
+    await processBatchInputFiles(files);
+  };
+
   function handleBatchFilesSelect(e) {
     if (e.target && e.target.files && e.target.files.length) {
       processBatchInputFiles(e.target.files);
@@ -7938,6 +7997,14 @@ document.addEventListener('DOMContentLoaded', () => {
     batchState.items = [];
     batchState.activeIndex = 0;
     batchState.activeCalibratedCanvas = null;
+    batchFolderDirHandle = null;
+    batchFolderFileHandles = [];
+    batchFolderName = '';
+    batchLastProcessedItems = [];
+    batchLastZipBlob = null;
+    if (typeof window.closeBatchFolderSaveModal === 'function') {
+      window.closeBatchFolderSaveModal();
+    }
     if (typeof closeBatchToolDetail === 'function') {
       closeBatchToolDetail();
     }
@@ -9980,6 +10047,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const zip = new window.JSZip();
     const total = batchState.items.length;
+    batchLastProcessedItems = [];
+    batchLastZipBlob = null;
 
     try {
       for (let i = 0; i < total; i++) {
@@ -9992,6 +10061,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const processed = await processSingleBatchItem(item, true);
         if (processed && processed.blob) {
           zip.file(processed.name, processed.blob);
+          batchLastProcessedItems.push({ name: processed.name, origName: item.name, blob: processed.blob });
         }
 
         await new Promise(r => setTimeout(r, 15));
@@ -10009,14 +10079,20 @@ document.addEventListener('DOMContentLoaded', () => {
         if (progressPercent) progressPercent.textContent = `${Math.round(metadata.percent)}%`;
       });
 
+      batchLastZipBlob = zipBlob;
       const zipName = `pixkit_batch_processed_${Date.now()}.zip`;
-      triggerBlobDownload(zipBlob, zipName);
       if (window.recordRecentFile) {
         const srcs = batchState.items.map(it => ({ name: it.name, size: it.size || 0, type: it.type || 'image/jpeg', thumbUrl: it.thumbUrl || '' }));
         window.recordRecentFile(`Batch Image Edit (${total} files)`, zipBlob.size, 'application/zip', 0, 0, 'batch', zipBlob, srcs[0]?.thumbUrl || null, 'batch-edit', srcs, 'batch');
       }
 
-      showToast(`🎉 Processed and downloaded all ${total} images in ZIP!`);
+      if (batchFolderDirHandle || batchFolderName) {
+        window.openBatchFolderSaveModal();
+        showToast(`✓ Processed ${total} images — choose where to save!`);
+      } else {
+        triggerBlobDownload(zipBlob, zipName);
+        showToast(`🎉 Processed and downloaded all ${total} images in ZIP!`);
+      }
     } catch (err) {
       console.error('Batch processing error:', err);
       showToast(`Error processing batch: ${err.message}`);
@@ -10041,6 +10117,134 @@ document.addEventListener('DOMContentLoaded', () => {
       window.PixKitRemote.trackToolCompletion(typeof window.getActiveTool === 'function' ? window.getActiveTool() : '');
     }
   }
+
+  async function writeBatchItemsToDirectory(targetDir, items, useOriginalName) {
+    let written = 0;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (!it || !it.blob) continue;
+      const targetName = useOriginalName ? (it.origName || it.name) : it.name;
+      const fh = await targetDir.getFileHandle(targetName, { create: true });
+      const writable = await fh.createWritable();
+      await writable.write(it.blob);
+      await writable.close();
+      written++;
+    }
+    return written;
+  }
+
+  window.openBatchFolderSaveModal = function () {
+    const modal = document.getElementById('batch-folder-save-modal');
+    if (modal) modal.classList.add('is-open');
+  };
+
+  window.closeBatchFolderSaveModal = function () {
+    const modal = document.getElementById('batch-folder-save-modal');
+    if (modal) modal.classList.remove('is-open');
+  };
+
+  window.toggleBatchSeparateBox = function () {
+    const box = document.getElementById('batch-separate-folder-box');
+    const card = document.getElementById('batch-opt-separate');
+    if (!box) return;
+    const opening = !box.classList.contains('is-open');
+    box.classList.toggle('is-open', opening);
+    if (card) card.classList.toggle('active', opening);
+  };
+
+  window.downloadBatchZipFromModal = function () {
+    window.closeBatchFolderSaveModal();
+    if (batchLastZipBlob) {
+      triggerBlobDownload(batchLastZipBlob, `pixkit_batch_processed_${Date.now()}.zip`);
+    }
+  };
+
+  window.saveBatchSeparateFolder = async function () {
+    const items = batchLastProcessedItems;
+    if (!items.length) return;
+    const rawName = (document.getElementById('batch-separate-folder-name')?.value || '').trim();
+    const targetName = (rawName || `${batchFolderName || 'PixKit_Batch'}_processed`).replace(/[\\/:"*?<>|]/g, '_');
+    const locMode = document.getElementById('batch-separate-location')?.value || 'default';
+    try {
+      if (typeof window.showDirectoryPicker !== 'function') {
+        window.downloadBatchZipFromModal();
+        return;
+      }
+      let parentDir = null;
+      if (locMode === 'default' && batchFolderDirHandle) {
+        parentDir = batchFolderDirHandle;
+      } else {
+        parentDir = await window.showDirectoryPicker({
+          mode: 'readwrite',
+          startIn: batchFolderDirHandle || 'downloads'
+        });
+      }
+      const subDir = await parentDir.getDirectoryHandle(targetName, { create: true });
+      const count = await writeBatchItemsToDirectory(subDir, items, false);
+      window.closeBatchFolderSaveModal();
+      showToast(`✓ Saved ${count} image(s) to "${parentDir.name}/${targetName}"`);
+      if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
+        window.PixKitRemote.trackToolCompletion('batch');
+      }
+    } catch (err) {
+      if (err && err.name !== 'AbortError') {
+        showToast('Could not save folder: ' + (err.message || err));
+      }
+    }
+  };
+
+  window.saveBatchExistingFolder = async function () {
+    const items = batchLastProcessedItems;
+    if (!items.length) return;
+    try {
+      const targetDir = batchFolderDirHandle || (typeof window.showDirectoryPicker === 'function' ? await window.showDirectoryPicker({ mode: 'readwrite' }) : null);
+      if (!targetDir) {
+        window.downloadBatchZipFromModal();
+        return;
+      }
+      const count = await writeBatchItemsToDirectory(targetDir, items, false);
+      window.closeBatchFolderSaveModal();
+      showToast(`✓ Saved ${count} processed image(s) into "${targetDir.name}"`);
+      if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
+        window.PixKitRemote.trackToolCompletion('batch');
+      }
+    } catch (err) {
+      if (err && err.name !== 'AbortError') {
+        showToast('Could not write to folder: ' + (err.message || err));
+      }
+    }
+  };
+
+  window.replaceBatchOriginals = async function () {
+    const items = batchLastProcessedItems;
+    if (!items.length) return;
+    if (!confirm(`Replace ${items.length} original image(s) in "${batchFolderName || 'selected folder'}" with the processed versions?`)) return;
+    try {
+      if (batchFolderFileHandles.length === items.length) {
+        for (let i = 0; i < items.length; i++) {
+          const writable = await batchFolderFileHandles[i].createWritable();
+          await writable.write(items[i].blob);
+          await writable.close();
+        }
+      } else {
+        const targetDir = batchFolderDirHandle || (typeof window.showDirectoryPicker === 'function' ? await window.showDirectoryPicker({ mode: 'readwrite' }) : null);
+        if (!targetDir) {
+          window.downloadBatchZipFromModal();
+          return;
+        }
+        await writeBatchItemsToDirectory(targetDir, items, true);
+      }
+      window.closeBatchFolderSaveModal();
+      showToast(`✓ Replaced ${items.length} original image(s)`);
+      if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
+        window.PixKitRemote.trackToolCompletion('batch');
+      }
+    } catch (err) {
+      if (err && err.name !== 'AbortError') {
+        showToast('Could not replace originals: ' + (err.message || err));
+      }
+    }
+  };
 
   // ==============================================================
   // TOOL 10: FORMAT CONVERTER CONTROLLER
