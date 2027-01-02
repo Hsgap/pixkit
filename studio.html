@@ -1933,6 +1933,23 @@
           #tool-upscale-view .stage-viewport{flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center;min-height:540px;overflow:hidden;border-radius:var(--radius-lg,16px)}
           #tool-upscale-view .settings-panel{flex:0 0 340px;width:340px;margin-left:24px;transition:margin-left 0.52s cubic-bezier(0.25,0.8,0.25,1)}
           #tool-upscale-view.has-batch-items .settings-panel{margin-left:20px}
+          #web-upscale-options-collapse{overflow:hidden;max-height:360px;opacity:1;transform:translateY(0);transition:max-height 0.32s cubic-bezier(0.16,1,0.3,1),opacity 0.24s ease,transform 0.24s ease}
+          #web-upscale-options-collapse.is-collapsed{max-height:0;opacity:0;transform:translateY(-6px);pointer-events:none;margin:0}
+          #web-upscale-folder-save-modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,11,8,0.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity 0.24s cubic-bezier(0.16,1,0.3,1)}
+          #web-upscale-folder-save-modal.is-open{opacity:1;pointer-events:auto}
+          #web-upscale-folder-save-modal .folder-save-dialog{width:min(720px,96vw);background:var(--white);border:1px solid var(--line-strong);border-radius:20px;padding:22px 24px;box-shadow:0 24px 64px rgba(0,0,0,0.45);transform:translateY(14px) scale(0.95);opacity:0;transition:transform 0.32s cubic-bezier(0.16,1,0.3,1),opacity 0.24s ease}
+          #web-upscale-folder-save-modal.is-open .folder-save-dialog{transform:translateY(0) scale(1);opacity:1}
+          .folder-save-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+          @media(max-width:680px){.folder-save-grid{grid-template-columns:1fr}}
+          .folder-save-option-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:15px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);text-align:left;cursor:pointer;transition:transform 0.18s cubic-bezier(0.16,1,0.3,1),border-color 0.18s,background 0.18s}
+          .folder-save-option-card:hover{transform:translateY(-2px);border-color:var(--accent-lime-border);background:var(--lime-tint)}
+          .folder-save-option-card.active{border-color:var(--accent-olive);background:var(--lime-tint)}
+          .folder-save-option-card.danger:hover{border-color:rgba(239,68,68,0.55);background:rgba(239,68,68,0.08)}
+          .folder-save-option-icon{width:34px;height:34px;border-radius:10px;background:var(--white);border:1px solid var(--line);display:grid;place-items:center;font-size:16px}
+          .folder-save-option-card strong{font-size:13.5px;font-weight:700;line-height:1.25}
+          .folder-save-option-card small{font-size:11.5px;color:var(--muted);line-height:1.35}
+          #web-upscale-separate-folder-box{overflow:hidden;max-height:0;opacity:0;margin-top:0;padding:0 14px;border-radius:14px;border:0 solid var(--line);background:var(--soft);display:flex;flex-direction:column;gap:10px;transition:max-height 0.3s cubic-bezier(0.16,1,0.3,1),opacity 0.24s ease,margin-top 0.24s ease,padding 0.24s ease}
+          #web-upscale-separate-folder-box.is-open{max-height:260px;opacity:1;margin-top:14px;padding:14px;border:1px solid var(--line)}
           #tool-upscale-view .batch-middle-queue-panel{flex:0 0 0px;width:0;max-width:0;min-width:0;margin:0;padding:0;border-width:0;opacity:0;overflow:hidden;pointer-events:none;display:flex;flex-direction:column;transform:translateY(18px) scale(0.97);transition:flex-basis 0.52s cubic-bezier(0.25,0.8,0.25,1),width 0.52s cubic-bezier(0.25,0.8,0.25,1),max-width 0.52s cubic-bezier(0.25,0.8,0.25,1),margin-left 0.52s cubic-bezier(0.25,0.8,0.25,1),padding 0.52s cubic-bezier(0.25,0.8,0.25,1),border-width 0.52s cubic-bezier(0.25,0.8,0.25,1),opacity 0.52s cubic-bezier(0.25,0.8,0.25,1),transform 0.52s cubic-bezier(0.25,0.8,0.25,1)}
           #tool-upscale-view.has-batch-items .batch-middle-queue-panel{flex:0 0 286px;width:286px;max-width:286px;margin-left:20px;margin-top:0;padding:12px 12px 14px;border-width:1px;opacity:1;pointer-events:auto;transform:translateY(0) scale(1);align-self:stretch}
           @media(max-width:1100px){#tool-upscale-view .workspace-layout{flex-direction:column}#tool-upscale-view .settings-panel{width:100%;flex:none;margin-left:0;margin-top:16px}#tool-upscale-view.has-batch-items .batch-middle-queue-panel{width:100%;max-width:100%;flex:none;margin-left:0;margin-top:16px}}
@@ -2097,25 +2114,27 @@
             </div>
             <div id="web-upscale-info-popover" aria-hidden="true"></div>
 
-            <h3>Processing Mode</h3>
-            <div class="segmented-control" style="margin-bottom:14px;">
-              <button class="segment-btn web-upscale-backend-btn active" onclick="setWebUpscaleBackend(true, this)">⚡ Fast GPU</button>
-              <button class="segment-btn web-upscale-backend-btn" onclick="setWebUpscaleBackend(false, this)">⚙ Safe CPU</button>
-            </div>
-
-            <h3>Output Format</h3>
-            <div class="segmented-control" style="margin-bottom:10px;">
-              <button class="segment-btn web-upscale-mime-btn active" onclick="setWebUpscaleMime('image/png', this)">PNG</button>
-              <button class="segment-btn web-upscale-mime-btn" onclick="setWebUpscaleMime('image/jpeg', this)">JPEG</button>
-              <button class="segment-btn web-upscale-mime-btn" onclick="setWebUpscaleMime('image/webp', this)">WebP</button>
-            </div>
-
-            <div id="web-upscale-quality-wrap" style="display:none;margin-bottom:14px;">
-              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
-                <span class="field-label" style="margin:0;">Compression Quality</span>
-                <strong id="web-upscale-quality-val">95%</strong>
+            <div id="web-upscale-options-collapse">
+              <h3>Processing Mode</h3>
+              <div class="segmented-control" style="margin-bottom:14px;">
+                <button class="segment-btn web-upscale-backend-btn active" onclick="setWebUpscaleBackend(true, this)">⚡ Fast GPU</button>
+                <button class="segment-btn web-upscale-backend-btn" onclick="setWebUpscaleBackend(false, this)">⚙ Safe CPU</button>
               </div>
-              <input type="range" min="60" max="100" value="95" style="width:100%;accent-color:#88ad1e;" oninput="setWebUpscaleQuality(this.value)">
+
+              <h3>Output Format</h3>
+              <div class="segmented-control" style="margin-bottom:10px;">
+                <button class="segment-btn web-upscale-mime-btn active" onclick="setWebUpscaleMime('image/png', this)">PNG</button>
+                <button class="segment-btn web-upscale-mime-btn" onclick="setWebUpscaleMime('image/jpeg', this)">JPEG</button>
+                <button class="segment-btn web-upscale-mime-btn" onclick="setWebUpscaleMime('image/webp', this)">WebP</button>
+              </div>
+
+              <div id="web-upscale-quality-wrap" style="display:none;margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                  <span class="field-label" style="margin:0;">Compression Quality</span>
+                  <strong id="web-upscale-quality-val">95%</strong>
+                </div>
+                <input type="range" min="60" max="100" value="95" style="width:100%;accent-color:#88ad1e;" oninput="setWebUpscaleQuality(this.value)">
+              </div>
             </div>
 
             <div id="web-upscale-progress-wrap" style="display:none;margin-bottom:14px;padding:10px 12px;border-radius:10px;">
@@ -2137,31 +2156,63 @@
             <button id="web-upscale-run-btn" class="btn-primary" onclick="runWebUpscale()">✦ Upscale Image</button>
             <button id="web-upscale-cancel-btn" class="btn-secondary" style="display:none;margin-top:8px;width:100%;" onclick="cancelWebUpscale()">Cancel Upscaling</button>
             <button id="web-upscale-download-btn" class="btn-primary" style="display:none;margin-top:8px;" onclick="downloadWebUpscaled()">↓ Download Upscaled File</button>
-            <div id="web-upscale-folder-save-card" style="display:none;margin-top:10px;padding:12px;border-radius:12px;border:1px solid var(--line-strong);background:var(--soft);flex-direction:column;gap:8px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <strong style="font-size:12.5px;color:var(--ink);">Save Folder Output</strong>
-                <button type="button" onclick="document.getElementById('web-upscale-folder-save-card').style.display='none'" style="border:0;background:none;color:var(--muted);cursor:pointer;font-size:15px;line-height:1;">×</button>
-              </div>
-              <button type="button" class="btn-secondary" style="width:100%;text-align:left;padding:9px 12px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;" onclick="toggleWebUpscaleSeparateBox()">
-                <span>1. Save in Separate Folder</span>
-                <span style="color:var(--muted);">▾</span>
-              </button>
-              <div id="web-upscale-separate-folder-box" style="display:none;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--white);flex-direction:column;gap:8px;">
-                <label style="font-size:11px;font-weight:700;color:var(--muted);">Folder Name</label>
-                <input id="web-upscale-separate-folder-name" type="text" class="bug-input" placeholder="PixKit_Upscaled" style="width:100%;padding:8px 10px;font-size:12.5px;">
-                <label style="font-size:11px;font-weight:700;color:var(--muted);margin-top:2px;">Save Location</label>
-                <select id="web-upscale-separate-location" class="bug-input" style="width:100%;padding:8px 10px;font-size:12px;cursor:pointer;">
-                  <option value="default">Default (Inside input folder)</option>
-                  <option value="custom">Choose specific location on PC...</option>
-                </select>
-                <button type="button" class="btn-primary" style="padding:8px 12px;font-size:12px;" onclick="saveWebUpscaleSeparateFolder()">Save to Folder</button>
-              </div>
-              <button type="button" class="btn-secondary" style="width:100%;text-align:left;padding:9px 12px;font-size:12px;font-weight:700;" onclick="saveWebUpscaleExistingFolder()">2. Save in Existing Folder</button>
-              <button type="button" class="btn-secondary" style="width:100%;text-align:left;padding:9px 12px;font-size:12px;font-weight:700;color:#EF4444;border-color:rgba(239,68,68,0.3);" onclick="replaceWebUpscaleOriginals()">3. Replace Original Images</button>
-              <button type="button" onclick="downloadWebUpscaleZipFallback()" style="border:0;background:none;color:var(--muted);font-size:11px;cursor:pointer;text-decoration:underline;align-self:flex-start;padding:2px 0;">Download ZIP instead</button>
-            </div>
             <button id="web-upscale-apply-btn" class="btn-secondary" style="display:none;margin-top:8px;width:100%;" onclick="applyWebUpscaledToStudio()">✓ Apply &amp; Keep in Studio</button>
           </aside>
+        </div>
+
+        <!-- Centered Folder Save Options Popup Modal (3 Parallel Cards) -->
+        <div id="web-upscale-folder-save-modal" role="dialog" aria-modal="true" aria-labelledby="folder-save-modal-title" onclick="if(event.target===this) closeWebUpscaleSaveModal()">
+          <div class="folder-save-dialog">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+              <div>
+                <h3 id="folder-save-modal-title" style="margin:0;font-size:17px;font-weight:800;color:var(--ink);">Save Upscaled Folder</h3>
+                <p style="margin:3px 0 0;font-size:12.5px;color:var(--muted);">Choose how you want to save your upscaled photos.</p>
+              </div>
+              <button type="button" onclick="closeWebUpscaleSaveModal()" aria-label="Close" style="width:30px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;font-size:16px;display:grid;place-items:center;">×</button>
+            </div>
+
+            <div class="folder-save-grid">
+              <button type="button" class="folder-save-option-card" id="web-upscale-opt-separate" onclick="toggleWebUpscaleSeparateBox()">
+                <span class="folder-save-option-icon">📁</span>
+                <strong>Save in Separate Folder</strong>
+                <small>Create a new named folder in your chosen or default location.</small>
+              </button>
+              <button type="button" class="folder-save-option-card" onclick="saveWebUpscaleExistingFolder()">
+                <span class="folder-save-option-icon">📂</span>
+                <strong>Save in Existing Folder</strong>
+                <small>Save upscaled images alongside originals with scale suffix.</small>
+              </button>
+              <button type="button" class="folder-save-option-card danger" onclick="replaceWebUpscaleOriginals()">
+                <span class="folder-save-option-icon" style="color:#EF4444;">↺</span>
+                <strong style="color:#EF4444;">Replace Current Images</strong>
+                <small>Overwrite the original photos in-place with upscaled outputs.</small>
+              </button>
+            </div>
+
+            <div id="web-upscale-separate-folder-box">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div>
+                  <label style="font-size:11px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px;">Folder Name</label>
+                  <input id="web-upscale-separate-folder-name" type="text" class="bug-input" placeholder="PixKit_Upscaled" style="width:100%;padding:8px 10px;font-size:12.5px;">
+                </div>
+                <div>
+                  <label style="font-size:11px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px;">Save Location</label>
+                  <select id="web-upscale-separate-location" class="bug-input" style="width:100%;padding:8px 10px;font-size:12.5px;cursor:pointer;">
+                    <option value="default">Default (Input folder)</option>
+                    <option value="custom">Choose location on PC...</option>
+                  </select>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:flex-end;">
+                <button type="button" class="btn-primary" style="width:auto;padding:9px 20px;font-size:12.5px;" onclick="saveWebUpscaleSeparateFolder()">Save to Folder</button>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">
+              <button type="button" onclick="downloadWebUpscaleZipFallback(); closeWebUpscaleSaveModal();" style="border:0;background:none;color:var(--muted);font-size:12px;cursor:pointer;text-decoration:underline;">Download ZIP instead</button>
+              <button type="button" class="btn-secondary" style="padding:7px 14px;font-size:12px;" onclick="closeWebUpscaleSaveModal()">Cancel</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -7243,7 +7294,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script src="js/pixkit-sync.js?v=1.9"></script>
   <script src="js/upscaler-onnx.js?v=1.1"></script>
-  <script src="js/upscaler-ui.js?v=1.3"></script>
+  <script src="js/upscaler-ui.js?v=1.4"></script>
   <script src="js/video-upscaler.js?v=1.0"></script>
   <script src="js/support.js?v=8.19"></script>
   <script src="js/bug-report.js?v=1.1"></script>

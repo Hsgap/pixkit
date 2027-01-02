@@ -583,8 +583,9 @@
     folderFileHandles = [];
     folderName = '';
     batchOutputItems = [];
-    const saveCard = document.getElementById('web-upscale-folder-save-card');
-    if (saveCard) saveCard.style.display = 'none';
+    const optsCollapse = document.getElementById('web-upscale-options-collapse');
+    if (optsCollapse) optsCollapse.classList.remove('is-collapsed');
+    if (typeof window.closeWebUpscaleSaveModal === 'function') window.closeWebUpscaleSaveModal();
     sourceImage = null;
     sourceName = 'image.png';
     resetResultUI();
@@ -843,6 +844,8 @@
 
     if (runBtn) runBtn.disabled = true;
     if (cancelBtn) cancelBtn.style.display = 'block';
+    const optsCollapse = document.getElementById('web-upscale-options-collapse');
+    if (optsCollapse) optsCollapse.classList.add('is-collapsed');
     if (progWrap) progWrap.style.display = 'block';
     if (progBar) progBar.style.width = '2%';
     if (progPct) progPct.textContent = '2%';
@@ -1099,10 +1102,23 @@
     return written;
   }
 
+  window.openWebUpscaleSaveModal = function () {
+    const modal = document.getElementById('web-upscale-folder-save-modal');
+    if (modal) modal.classList.add('is-open');
+  };
+
+  window.closeWebUpscaleSaveModal = function () {
+    const modal = document.getElementById('web-upscale-folder-save-modal');
+    if (modal) modal.classList.remove('is-open');
+  };
+
   window.toggleWebUpscaleSeparateBox = function () {
     const box = document.getElementById('web-upscale-separate-folder-box');
+    const card = document.getElementById('web-upscale-opt-separate');
     if (!box) return;
-    box.style.display = box.style.display === 'flex' ? 'none' : 'flex';
+    const opening = !box.classList.contains('is-open');
+    box.classList.toggle('is-open', opening);
+    if (card) card.classList.toggle('active', opening);
   };
 
   window.saveWebUpscaleSeparateFolder = async function () {
@@ -1127,8 +1143,7 @@
       }
       const subDir = await parentDir.getDirectoryHandle(targetName, { create: true });
       const count = await writeItemsToDirectory(subDir, items, false);
-      const card = document.getElementById('web-upscale-folder-save-card');
-      if (card) card.style.display = 'none';
+      window.closeWebUpscaleSaveModal();
       if (window.showToast) window.showToast(`✓ Saved ${count} image(s) to "${parentDir.name}/${targetName}"`);
       if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
         window.PixKitRemote.trackToolCompletion('upscale');
@@ -1150,8 +1165,7 @@
         return;
       }
       const count = await writeItemsToDirectory(targetDir, items, false);
-      const card = document.getElementById('web-upscale-folder-save-card');
-      if (card) card.style.display = 'none';
+      window.closeWebUpscaleSaveModal();
       if (window.showToast) window.showToast(`✓ Saved ${count} upscaled image(s) into "${targetDir.name}"`);
       if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
         window.PixKitRemote.trackToolCompletion('upscale');
@@ -1182,8 +1196,7 @@
         }
         await writeItemsToDirectory(targetDir, items, true);
       }
-      const card = document.getElementById('web-upscale-folder-save-card');
-      if (card) card.style.display = 'none';
+      window.closeWebUpscaleSaveModal();
       if (window.showToast) window.showToast(`✓ Replaced ${items.length} original image(s)`);
       if (window.PixKitRemote && typeof window.PixKitRemote.trackToolCompletion === 'function') {
         window.PixKitRemote.trackToolCompletion('upscale');
@@ -1227,11 +1240,8 @@
 
   window.downloadWebUpscaled = function () {
     if (folderDirHandle || folderName) {
-      const card = document.getElementById('web-upscale-folder-save-card');
-      if (card) {
-        card.style.display = card.style.display === 'flex' ? 'none' : 'flex';
-        return;
-      }
+      window.openWebUpscaleSaveModal();
+      return;
     }
     window.downloadWebUpscaleZipFallback();
   };
